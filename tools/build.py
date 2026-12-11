@@ -25,6 +25,24 @@ np.seterr(all="ignore")
 STEP_DIST = 0.65
 # Wie viele Nachbarn der Crawl je Wort verfolgt (nur für die Vokabular-Ernte).
 CRAWL_K = 30
+INTRO_PAIR = ("Gasse", "Bahnhof")
+# Die bisherigen Level bleiben beim Erweitern der Auswahl erhalten.
+EXISTING_LEVELS = (
+    ("Pilot", "Buchhalter"),
+    ("Schlange", "Käfer"),
+    ("Stein", "Flut"),
+    ("Käfer", "Krähe"),
+    INTRO_PAIR,
+    ("Flöte", "Kunst"),
+    ("Melodie", "Kunst"),
+    ("Gasse", "Autobahn"),
+    ("Foto", "Software"),
+    ("Blitz", "Erdbeben"),
+    ("reisen", "lesen"),
+    ("Chemie", "Mikroskop"),
+    ("Treppe", "Strom"),
+    ("lügen", "staunen"),
+)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -179,29 +197,33 @@ def pick_levels(words, V, seeds, groups):
                 if widest <= 0.60:
                     found.append((steps, widest, float(D[a, b]), theme, a, b))
 
-    # Die bequemsten Übergänge zuerst, dann gestaffelt: viele kurze Level,
-    # wenige lange, je Thema höchstens zwei.
+    # Nach den bisherigen Leveln kommen zuerst neue Themen an die Reihe.
     found.sort(key=lambda r: (r[1], r[0], r[2]))
-    quotas = {2: 8, 3: 6}
+    existing = {frozenset(pair): pair for pair in EXISTING_LEVELS}
+    preferred = [r for r in found if frozenset((seed_words[r[4]], seed_words[r[5]])) in existing]
+    quotas = {2: 18, 3: 12}
     used = {2: 0, 3: 0}
     per_theme, pairs, levels = {}, set(), []
-    for steps, widest, span, theme, a, b in found:
-        if used[steps] >= quotas[steps] or per_theme.get(theme, 0) >= 2:
-            continue
-        key = tuple(sorted((seed_words[a], seed_words[b])))
-        if key in pairs:
-            continue
-        pairs.add(key)
-        per_theme[theme] = per_theme.get(theme, 0) + 1
-        used[steps] += 1
-        levels.append(
-            {
-                "start": seed_words[a],
-                "target": seed_words[b],
-                "minBridges": int(steps),
-                "distance": round(span, 3),
-            }
-        )
+    for theme_limit, candidates in ((2, preferred), (1, found), (2, found)):
+        for steps, _, span, theme, a, b in candidates:
+            if used[steps] >= quotas[steps] or per_theme.get(theme, 0) >= theme_limit:
+                continue
+            start, target = seed_words[a], seed_words[b]
+            key = frozenset((start, target))
+            if key in pairs:
+                continue
+            start, target = existing.get(key, (start, target))
+            pairs.add(key)
+            per_theme[theme] = per_theme.get(theme, 0) + 1
+            used[steps] += 1
+            levels.append(
+                {
+                    "start": start,
+                    "target": target,
+                    "minBridges": int(steps),
+                    "distance": round(span, 3),
+                }
+            )
     levels.sort(key=lambda lv: (lv["minBridges"], lv["distance"]))
     return levels
 
