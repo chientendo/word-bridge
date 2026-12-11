@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>word bridge</title>
+<style>
+  :root{
+    --ink:#fff; --dim:rgba(255,255,255,.44); --dim2:rgba(255,255,255,.22);
+    --line:rgba(255,255,255,.16); --line2:rgba(255,255,255,.08);
+    --green:#7ee2a8; --red:#ff8a72; --bg:#050505;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
+  body{font-family:var(--mono);-webkit-font-smoothing:antialiased}
+  #grain{position:fixed;inset:0;pointer-events:none;opacity:.055;z-index:3;mix-blend-mode:screen}
+  #app{position:relative;height:100%;display:grid;grid-template-rows:auto 1fr auto}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;
+    padding:18px 22px 14px;border-bottom:1px solid var(--line)}
+  .brand{font-size:11px;letter-spacing:.28em;text-transform:uppercase}
+  .brand small{display:block;color:var(--dim);letter-spacing:.18em;font-size:9px;margin-top:5px}
+  .readout{display:flex;gap:26px;text-align:right}
+  .readout div{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+  .readout b{display:block;font-size:15px;letter-spacing:.02em;color:var(--ink);font-weight:400;margin-top:4px}
+  #stage{position:relative;min-height:0}
+  canvas{display:block;width:100%;height:100%}
+  .panel{position:absolute;pointer-events:none}
+  .panel *{pointer-events:auto}
+  #pair{left:22px;top:16px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+  #pair b{color:var(--ink);font-weight:400;letter-spacing:.06em}
+  #pair .arrow{color:var(--dim2);margin:0 10px}
+  #feedback{left:22px;bottom:20px;max-width:calc(100% - 220px)}
+  #message{font-size:10px;letter-spacing:.06em;color:var(--dim)}
+  #message.is-good{color:var(--green)}
+  #message.is-bad{color:var(--red)}
+  footer{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;align-items:center;
+    padding:14px 22px 16px;border-top:1px solid var(--line)}
+  #track{min-width:0;max-width:38ch}
+  #track .label{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim2);margin-bottom:6px}
+  #track ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:baseline;font-size:11px}
+  #track li{letter-spacing:.04em;white-space:nowrap}
+  #track li+li::before{content:"/";color:var(--dim2);margin:0 8px}
+  #track .is-green{color:var(--green)}
+  #track .is-red{color:var(--red)}
+  #controls{display:flex;justify-content:flex-end;gap:8px}
+  #ask{display:flex;align-items:center;gap:9px;justify-self:center;align-self:center;
+    border-bottom:1px solid var(--dim2);padding-bottom:6px;transition:border-color .18s}
+  #ask:focus-within{border-color:var(--ink)}
+  #ask .prompt{color:var(--dim);font-size:12px;line-height:1}
+  #word-input{font-family:var(--mono);font-size:13px;letter-spacing:.06em;background:transparent;border:0;
+    outline:0;color:var(--ink);width:clamp(160px,26vw,340px);padding:2px 0;border-radius:0}
+  #word-input::placeholder{color:var(--dim2);letter-spacing:.16em;text-transform:uppercase;font-size:10px}
+  #word-input:disabled{color:var(--dim)}
+  #ask.is-bad{border-color:var(--red);animation:nudge .16s linear 2}
+  @keyframes nudge{0%,100%{transform:translateX(0)}30%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
+  .btn{font-family:var(--mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;
+    padding:9px 12px;border:1px solid var(--dim2);background:transparent;color:var(--dim);cursor:pointer}
+  .btn:hover{border-color:var(--ink);color:var(--ink)}
+  .btn.primary{border-color:var(--ink);color:var(--ink)}
+  .btn.primary:hover{background:var(--ink);color:#000}
+  #legend{right:22px;bottom:20px;text-align:right;font-size:9px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--dim2);line-height:2}
+  #legend s{display:inline-block;width:14px;height:1px;margin-right:8px;vertical-align:middle;text-decoration:none}
+  #legend .g{background:var(--green)}#legend .r{background:var(--red)}#legend .w{background:var(--dim)}
+  #win{position:absolute;inset:0;display:none;place-items:center;background:rgba(5,5,5,.82)}
+  #win.show{display:grid}
+  #win .box{text-align:center;padding:32px 40px;border:1px solid var(--dim2)}
+  #win h2{font-size:13px;letter-spacing:.3em;text-transform:uppercase;font-weight:400;margin:0 0 18px}
+  #win .big{font-size:64px;line-height:1;font-weight:300;letter-spacing:-.02em;margin:0 0 6px}
+  #win .sub{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin-bottom:24px}
+  #win button{margin:0 4px}
+  #hint{position:absolute;right:22px;top:16px;font-size:9px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--dim2);text-align:right;line-height:1.9}
+  @media (max-width:720px){
+    #legend, #hint{display:none}
+    #feedback{max-width:calc(100% - 44px)}
+    footer{grid-template-columns:1fr auto;grid-auto-rows:auto;gap:12px 16px}
+    #track{grid-column:1 / -1;order:2;max-width:none}
+    #ask{grid-column:1;order:1;justify-self:start}
+    #controls{grid-column:2;order:1}
+    #word-input{width:min(44vw,300px)}
+  }
+</style>
+</head>
+<body>
+<div id="grain"></div>
+<div id="app">
+  <header>
+    <div class="brand">word bridge<small>semantischer raum / vektor-algebra</small></div>
+    <div class="readout">
+      <div>brücken<b id="step-count">0</b></div>
+      <div>abstand zum ziel<b id="dist-now">–</b></div>
+      <div>nachbarweg<b id="min-bridges">–</b></div>
+      <div>wörter<b id="vocab-count">–</b></div>
+    </div>
+  </header>
+  <div id="stage">
+    <canvas id="space" style="cursor:grab"></canvas>
+    <div class="panel" id="pair"><b id="start-word">…</b><span class="arrow">→</span><b id="target-word">…</b></div>
+    <div class="panel" id="message"></div>
+    <div class="panel" id="legend">
+      <div><s class="w"></s>dein weg</div>
+      <div><s class="g"></s>näher am ziel</div>
+      <div><s class="r"></s>weiter weg</div>
+    </div>
+    <div class="panel" id="hint">wort = nachbar<br>gleichung:<br>König - Mann + Frau = Königin<br>ziehen = drehen</div>
+    <div id="win">
+      <div class="box">
+        <h2>ziel erreicht</h2>
+        <p class="big" id="win-bridges">0</p>
+        <p class="sub" id="win-sub">brücken</p>
+        <button class="btn primary" id="win-new" type="button">neues paar</button>
+        <button class="btn" id="win-stay" type="button">weiter schauen</button>
+      </div>
+    </div>
+  </div>
+  <footer>
+    <div id="track"><div class="label">weg</div><ol id="path-list"></ol></div>
+    <form id="ask" autocomplete="off">
+      <span class="prompt">&rsaquo;</span>
+      <input id="word-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off"
+             spellcheck="false" placeholder="wort oder gleichung" aria-label="wort oder gleichung">
+    </form>
+    <div id="controls">
+      <button class="btn" id="undo-btn" type="button">zurück</button>
+      <button class="btn primary" id="new-btn" type="button">neues paar</button>
+    </div>
+  </footer>
+</div>
+<script src="data/vocab.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const DATA = window.WB_DATA;
+  if (!DATA) {
+    document.getElementById("message").textContent = "keine wortdaten — python3 tools/build.py";
+    return;
+  }
+
+  // Grün und Rot tragen die Richtung, alles andere bleibt weiß.
+  const COLOR = {
+    green: "126,226,168",
+    red: "255,138,114",
+  };
+
+  // --- Spielgefühl: alle Stellschrauben hier ---
+  const CONFIG = {
+    WIN_DISTANCE: 0.5,     // ab hier gilt das Ziel als erreicht
+    ANALOGY_RANK: 60,      // Ergebnis einer Gleichung gilt bis zu diesem Rang (von N)
+    CLOUD_POINTS: 1400,    // so viele Hintergrundpunkte, der Rest bleibt unsichtbar
+    AUTO_SPIN: 0.075,      // rad/s, Grunddrehung des Raums
+    DRAG_YAW: 0.008,       // rad je Pixel beim Ziehen
+    DRAG_PITCH: 0.006,     // rad je Pixel beim Ziehen
+    SPIN_IMPULSE: 0.5,     // Nachlauf nach dem Loslassen, rad/s je Pixel
+    SPIN_DAMPING: 2.6,     // wie schnell der Nachlauf ausklingt (1/s)
+    CAMERA: 3.6,           // Kameraabstand in Welteinheiten
+    FOV: 0.92,             // Bildweite, relativ zur kürzeren Bildkante
+  };
+
+  const WORDS = DATA.words;
+  const DIM = DATA.dim;
+  const N = WORDS.length;
+  const PCA = DATA.pca;
+  // Spielregel aus den Daten: ein Schritt ist höchstens so weit.
+  const MAX_DIST = DATA.maxDistance;
+
+  const bytes = new Uint8Array(Array.from(atob(DATA.vectors), (c) => c.charCodeAt(0)));
+  const VECTORS = new Int8Array(bytes.buffer);
+
+  const indexByLower = new Map();
+  for (let i = 0; i < N; i++) indexByLower.set(WORDS[i].toLowerCase(), i);
+
+  function dot(a, b) {
+    let sum = 0;
+    const ao = a * DIM;
+    const bo = b * DIM;
+    for (let d = 0; d < DIM; d++) sum += VECTORS[ao + d] * VECTORS[bo + d];
+    return sum / (127 * 127);
+  }
+
+  function distance(a, b) {
+    return a === b ? 0 : 1 - dot(a, b);
+  }
+
+  // --- Zustand ---
+  let startIndex = 0;
+  let targetIndex = 0;
+  let currentIndex = 0;
+  let path = [];
+  let refMax = 1;
+  let parBridges = null;
+  let won = false;
+  let lastLevelKey = "";
+  let yaw = -0.5;
+  let pitch = -0.28;
+  let dragging = false;
+  let dragMoved = 0;
+  let spinVel = 0;
+  let lastPointer = { x: 0, y: 0 };
+
+  // --- DOM ---
+  const canvas = document.getElementById("space");
+  const ctx = canvas.getContext("2d");
+  const startEl = document.getElementById("start-word");
+  const targetEl = document.getElementById("target-word");
+  const messageEl = document.getElementById("message");
+  const pathList = document.getElementById("path-list");
+  const stepCount = document.getElementById("step-count");
+  const distNow = document.getElementById("dist-now");
+  const vocabCount = document.getElementById("vocab-count");
+  const minBridgesEl = document.getElementById("min-bridges");
+  const winBox = document.getElementById("win");
+  const winBridges = document.getElementById("win-bridges");
+  const winSub = document.getElementById("win-sub");
+  const askForm = document.getElementById("ask");
+  const input = document.getElementById("word-input");
+
+  vocabCount.textContent = String(N);
+  document.getElementById("hint").innerHTML =
+    "wort = nachbar (≤ " + fmt(MAX_DIST) + ")<br>gleichung:<br>König - Mann + Frau = Königin<br>ziehen = drehen";
+  document.getElementById("grain").style.backgroundImage =
+    'url("data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220">' +
+      '<filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/>' +
+      '<feColorMatrix type="saturate" values="0"/></filter>' +
+      '<rect width="100%" height="100%" filter="url(#n)"/></svg>') + '")';
+
+  function setMessage(text, kind) {
+    messageEl.textContent = text;
+    messageEl.className = "panel is-" + (kind || "");
+  }
+
+  function fmt(value) {
+    return value.toFixed(2);
+  }
+
+  function currentDist() {
+    return distance(currentIndex, targetIndex);
+  }
+
+  // --- Welt: Richtung aus der 3D-Lage, Länge aus dem echten Abstand ---
+  function normalize3(v) {
+    const len = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / len, v[1] / len, v[2] / len];
+  }
+
+  function worldPosition(index) {
+    const tp = PCA[targetIndex];
+    const p = PCA[index];
+    const dir = normalize3([p[0] - tp[0], p[1] - tp[1], p[2] - tp[2]]);
+    const d = distance(index, targetIndex);
+    const r = 0.14 + (d / refMax) * 0.86;
+    return [dir[0] * r, dir[1] * r, dir[2] * r];
+  }
+  // --- Projektion ---
+  let view = { w: 0, h: 0, scale: 1, cx: 0, cy: 0, dpr: 1 };
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    view.w = canvas.width;
+    view.h = canvas.height;
+    view.dpr = dpr;
+    view.scale = CONFIG.FOV * Math.min(view.w, view.h);
+    view.cx = view.w / 2;
+    view.cy = view.h / 2;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  const cam = { cy: 1, sy: 0, cp: 1, sp: 0 };
+
+  function updateCamera() {
+    cam.cy = Math.cos(yaw);
+    cam.sy = Math.sin(yaw);
+    cam.cp = Math.cos(pitch);
+    cam.sp = Math.sin(pitch);
+  }
+
+  function project(p) {
+    const x1 = p[0] * cam.cy - p[2] * cam.sy;
+    const z1 = p[0] * cam.sy + p[2] * cam.cy;
+    const y1 = p[1] * cam.cp - z1 * cam.sp;
+    const z2 = p[1] * cam.sp + z1 * cam.cp;
+    const depth = CONFIG.CAMERA - z2;
+    const k = view.scale / Math.max(0.35, depth);
+    return { x: view.cx + x1 * k, y: view.cy - y1 * k, z: z2, k: k, depth: depth };
+  }
+
+  // Der Raum ist groß: nur eine feste Stichprobe wird als Punktwolke gezeigt.
+  // Die Auswahl ist deterministisch, damit das Bild über Level hinweg ruhig bleibt.
+  const CLOUD_INDICES = (() => {
+    const count = Math.min(CONFIG.CLOUD_POINTS, N);
+    const out = new Int32Array(count);
+    for (let i = 0; i < count; i++) out[i] = Math.floor(((i + 0.5) * N) / count);
+    return out;
+  })();
+
+  let cloud = { target: -1, ref: -1, points: null };
+
+  function cloudPoints() {
+    if (cloud.target === targetIndex && cloud.ref === refMax) return cloud.points;
+    const points = new Float32Array(CLOUD_INDICES.length * 3);
+    for (let s = 0; s < CLOUD_INDICES.length; s++) {
+      const w = worldPosition(CLOUD_INDICES[s]);
+      points[s * 3] = w[0];
+      points[s * 3 + 1] = w[1];
+      points[s * 3 + 2] = w[2];
+    }
+    cloud = { target: targetIndex, ref: refMax, points: points };
+    return points;
+  }
+
+  function line(a, b, color, width) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, width * view.dpr);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+
+  // --- Geometrie der Referenz: Kugelnetz, Achsen, Ringe ---
+
+  // Tiefenstaffelung: die hintere Hälfte des Netzes ist blasser, das macht den Raum lesbar.
+  function strokeCurve(points, color, alpha) {
+    const bands = [0, 1, 2, 3].map((i) => ({
+      alpha: alpha * [0.28, 0.5, 0.75, 1][i],
+      path: new Path2D(),
+    }));
+    for (let i = 1; i < points.length; i++) {
+      const a = project(points[i - 1]);
+      const b = project(points[i]);
+      const z = (a.z + b.z) / 2;
+      const band = z < -0.35 ? 0 : (z < 0 ? 1 : (z < 0.35 ? 2 : 3));
+      bands[band].path.moveTo(a.x, a.y);
+      bands[band].path.lineTo(b.x, b.y);
+    }
+    ctx.lineWidth = Math.max(1, view.dpr * 0.9);
+    bands.forEach((band) => {
+      if (!band.alpha) return;
+      ctx.strokeStyle = "rgba(" + color + "," + band.alpha.toFixed(3) + ")";
+      ctx.stroke(band.path);
+    });
+  }
+
+  function drawSphere(radius, alpha) {
+    const steps = 64;
+    // Breitenkreise
+    [-0.72, -0.38, 0, 0.38, 0.72].forEach((lat) => {
+      const r = Math.sqrt(Math.max(0, 1 - lat * lat)) * radius;
+      const y = lat * radius;
+      const points = [];
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        points.push([Math.cos(a) * r, y, Math.sin(a) * r]);
+      }
+      strokeCurve(points, "255,255,255", alpha);
+    });
+    // Längenkreise
+    const meridians = 8;
+    for (let m = 0; m < meridians; m++) {
+      const a = (m / meridians) * Math.PI;
+      const ux = Math.cos(a);
+      const uz = Math.sin(a);
+      const points = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = (i / steps) * Math.PI * 2;
+        points.push([Math.cos(t) * ux * radius, Math.sin(t) * radius, Math.cos(t) * uz * radius]);
+      }
+      strokeCurve(points, "255,255,255", alpha);
+    }
+    // Äquator betont
+    const eq = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      eq.push([Math.cos(a) * radius, 0, Math.sin(a) * radius]);
+    }
+    strokeCurve(eq, "255,255,255", alpha * 1.8);
+  }
+
+  // Bodenraster: die stärkste Tiefenspur, ohne vom Netz abzulenken.
+  function drawFloor() {
+    const y = -1.16;
+    const extent = 2.2;
+    const steps = 9;
+    const sub = 8;
+    for (let i = 0; i <= steps; i++) {
+      const t = -extent + (2 * extent * i) / steps;
+      const alongX = [];
+      const alongZ = [];
+      for (let j = 0; j <= sub; j++) {
+        const u = -extent + (2 * extent * j) / sub;
+        alongX.push([u, y, t]);
+        alongZ.push([t, y, u]);
+      }
+      strokeCurve(alongX, "255,255,255", 0.09);
+      strokeCurve(alongZ, "255,255,255", 0.09);
+    }
+  }
+
+  function drawAxes() {
+    const axes = [
+      [[-1.12, 0, 0], [1.12, 0, 0]],
+      [[0, -1.12, 0], [0, 1.12, 0]],
+      [[0, 0, -1.12], [0, 0, 1.12]],
+    ];
+    axes.forEach((axis) => {
+      const a = project(axis[0]);
+      const b = project(axis[1]);
+      const gradient = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+      gradient.addColorStop(0, "rgba(255,255,255,0.02)");
+      gradient.addColorStop(0.5, "rgba(255,255,255,0.10)");
+      gradient.addColorStop(1, "rgba(255,255,255,0.02)");
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    });
+  }
+
+  // Der Wortraum als Punktwolke: alle Wörter, die nicht zum Weg oder zur
+  // Reichweite gehören, bleiben als feine Punkte im Hintergrund.
+  function drawCloud(exclude) {
+    const points = cloudPoints();
+    const buckets = [[], [], []];
+    for (let s = 0; s < CLOUD_INDICES.length; s++) {
+      const i = CLOUD_INDICES[s];
+      if (exclude.has(i)) continue;
+      const p = project([points[s * 3], points[s * 3 + 1], points[s * 3 + 2]]);
+      if (p.x < -4 || p.y < -4 || p.x > view.w + 4 || p.y > view.h + 4) continue;
+      const near = Math.max(0, Math.min(1, (p.z + 1) / 2));
+      buckets[near < 0.4 ? 0 : (near < 0.75 ? 1 : 2)].push(p);
+    }
+    const alphas = [0.10, 0.18, 0.30];
+    buckets.forEach((bucket, bi) => {
+      if (!bucket.length) return;
+      ctx.fillStyle = "rgba(255,255,255," + alphas[bi] + ")";
+      ctx.beginPath();
+      bucket.forEach((p) => {
+        const s = Math.max(1.4, p.k * 0.008);
+        ctx.rect(p.x - s / 2, p.y - s / 2, s, s);
+      });
+      ctx.fill();
+    });
+  }
+  // --- Knoten: nur was der Spieler schon getippt hat ---
+  function collectNodes() {
+    const nodes = [{ index: targetIndex, kind: "target", world: [0, 0, 0] }];
+    path.forEach((step) => {
+      if (step.index === targetIndex) return;
+      nodes.push({
+        index: step.index,
+        kind: step.index === currentIndex ? "current" : "path",
+        world: worldPosition(step.index),
+        delta: step.delta,
+      });
+    });
+    return nodes;
+  }
+
+  function drawLabel(text, p, alpha, size, upper) {
+    const fontSize = (size || 10) * view.dpr;
+    const label = upper ? text.toUpperCase() : text;
+    ctx.font = fontSize + "px ui-monospace, Menlo, monospace";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(255,255,255," + alpha + ")";
+    const width = ctx.measureText(label).width;
+    let x = p.x + 9 * view.dpr;
+    if (x + width > view.w - 12) {
+      ctx.textAlign = "right";
+      x = p.x - 9 * view.dpr;
+    } else {
+      ctx.textAlign = "left";
+    }
+    const y = Math.max(fontSize, Math.min(view.h - 10, p.y - 1));
+    ctx.fillText(label, x, y);
+  }
+
+  function drawTarget(p) {
+    const r = Math.max(9, 0.075 * p.k);
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = Math.max(1, view.dpr * 0.9);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r + 5 * view.dpr, 0, Math.PI * 2);
+    ctx.stroke();
+    // Fadenkreuz
+    const tick = 26 * view.dpr;
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.lineWidth = Math.max(1, view.dpr * 0.9);
+    ctx.beginPath();
+    ctx.moveTo(p.x - r - tick, p.y); ctx.lineTo(p.x - r - 8 * view.dpr, p.y);
+    ctx.moveTo(p.x + r + 8 * view.dpr, p.y); ctx.lineTo(p.x + r + tick, p.y);
+    ctx.moveTo(p.x, p.y - r - tick); ctx.lineTo(p.x, p.y - r - 8 * view.dpr);
+    ctx.moveTo(p.x, p.y + r + 8 * view.dpr); ctx.lineTo(p.x, p.y + r + tick);
+    ctx.stroke();
+    drawLabel(WORDS[targetIndex], p, 0.95, 11);
+  }
+
+  function render() {
+    const w = view.w;
+    const h = view.h;
+    ctx.clearRect(0, 0, w, h);
+
+    updateCamera();
+
+    drawFloor();
+    drawAxes();
+    drawSphere(1.0, 0.10);
+    drawSphere(0.62, 0.05);
+
+    const nodes = collectNodes();
+    const shown = new Set(nodes.map((node) => node.index));
+    drawCloud(shown);
+
+    nodes.forEach((node) => { node.screen = project(node.world); });
+    nodes.sort((a, b) => a.screen.z - b.screen.z);
+
+    // Kanten des Wegs
+    for (let i = 1; i < path.length; i++) {
+      const a = nodes.find((n) => n.index === path[i - 1].index);
+      const b = nodes.find((n) => n.index === path[i].index);
+      if (!a || !b) continue;
+      const delta = path[i].delta;
+      const color = delta < -0.01 ? "rgba(" + COLOR.green + ",0.8)"
+        : (delta > 0.01 ? "rgba(" + COLOR.red + ",0.75)" : "rgba(255,255,255,0.4)");
+      line(a.screen, b.screen, color, 1.2);
+    }
+
+    // Knoten
+    nodes.forEach((node) => {
+      const p = node.screen;
+      const depthAlpha = Math.max(0.3, Math.min(1, 0.55 + (p.z + 0.6) * 0.5));
+      if (node.kind === "target") {
+        drawTarget(p);
+        return;
+      }
+      const isCurrent = node.kind === "current";
+      const color = node.delta < -0.01 ? COLOR.green
+        : (node.delta > 0.01 ? COLOR.red : "255,255,255");
+      ctx.fillStyle = "rgba(" + color + "," + (isCurrent ? 1 : 0.9 * depthAlpha) + ")";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, (isCurrent ? 4.6 : 3) * view.dpr, 0, Math.PI * 2);
+      ctx.fill();
+      if (isCurrent) {
+        ctx.strokeStyle = "rgba(" + color + ",0.4)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 11 * view.dpr, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(" + color + ",0.16)";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 19 * view.dpr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      drawLabel(WORDS[node.index], p, isCurrent ? 1 : 0.82 * depthAlpha, isCurrent ? 12 : 10);
+    });
+  }
+
+  // --- Spiel ---
+  function pickLevel() {
+    const levels = DATA.levels || [];
+    if (levels.length) {
+      const fresh = levels.filter((lv) => lv.start + "→" + lv.target !== lastLevelKey);
+      const pool = fresh.length ? fresh : levels;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const s = indexByLower.get(pick.start.toLowerCase());
+      const t = indexByLower.get(pick.target.toLowerCase());
+      if (s !== undefined && t !== undefined && s !== t) {
+        lastLevelKey = pick.start + "→" + pick.target;
+        return [s, t, pick.minBridges];
+      }
+    }
+    const s = Math.floor(Math.random() * N);
+    let t = s;
+    for (let tries = 0; tries < 300; tries++) {
+      t = Math.floor(Math.random() * N);
+      const d = distance(s, t);
+      if (d > 1.05 && d < 1.25) break;
+    }
+    return [s, t, null];
+  }
+
+  function resetGame() {
+    const pair = pickLevel();
+    startIndex = pair[0];
+    targetIndex = pair[1];
+    parBridges = pair[2];
+    currentIndex = startIndex;
+    path = [{ index: startIndex, distToTarget: distance(startIndex, targetIndex), delta: 0 }];
+    won = false;
+    winBox.className = "";
+    refMax = 0.001;
+    for (let i = 0; i < N; i++) {
+      if (i !== targetIndex) refMax = Math.max(refMax, distance(i, targetIndex));
+    }
+    startEl.textContent = WORDS[startIndex];
+    targetEl.textContent = WORDS[targetIndex];
+    input.value = "";
+    input.disabled = false;
+    setMessage("nachbarwort (abstand ≤ " + fmt(MAX_DIST) + ") oder gleichung: „" +
+      WORDS[currentIndex] + " - … + … = …“.", "");
+    updateHud();
+    input.focus();
+  }
+
+  function updateHud() {
+    stepCount.textContent = String(Math.max(0, path.length - 1));
+    minBridgesEl.textContent = parBridges === null ? "–" : String(parBridges);
+    distNow.textContent = fmt(currentDist());
+    while (pathList.firstChild) pathList.removeChild(pathList.firstChild);
+    path.forEach((step, i) => {
+      const li = document.createElement("li");
+      li.textContent = WORDS[step.index];
+      if (i > 0) li.className = step.delta < -0.01 ? "is-green" : (step.delta > 0.01 ? "is-red" : "");
+      pathList.appendChild(li);
+    });
+  }
+
+  function isNeighbor(a, b) {
+    return a !== b && distance(a, b) <= MAX_DIST + 1e-9;
+  }
+
+  function reject(text) {
+    setMessage(text, "bad");
+    askForm.classList.remove("is-bad");
+    void askForm.offsetWidth; // Animation neu starten
+    askForm.classList.add("is-bad");
+    window.setTimeout(() => askForm.classList.remove("is-bad"), 400);
+    input.select();
+  }
+
+  // --- Eingabe: ein Nachbarwort oder eine semantische Gleichung ---
+  // Beides wird getippt, nie vorgeschlagen.
+
+  const isLetter = (c) => !!c && /[A-Za-zÄÖÜäöüß]/.test(c);
+
+  function normalizeExpression(raw) {
+    return raw.replace(/[\u2212\u2013\u2014]/g, "-").trim();
+  }
+
+  // Liest „König - Mann + Frau“ als Folge von {sign, index}.
+  // Ein Bindestrich zwischen zwei Buchstaben bleibt Wortbestandteil (E-Mail).
+  function parseTerms(text) {
+    const s = normalizeExpression(text);
+    if (!s) return null;
+    const terms = [];
+    let sign = 1;
+    let expectWord = true;
+    let i = 0;
+    while (i < s.length) {
+      while (i < s.length && /\s/.test(s[i])) i++;
+      if (i >= s.length) break;
+      const c = s[i];
+      if (c === "+" || c === "-") {
+        if (expectWord) return null;
+        sign = c === "+" ? 1 : -1;
+        expectWord = true;
+        i++;
+        continue;
+      }
+      if (!expectWord) return null;
+      let word = "";
+      while (i < s.length) {
+        const ch = s[i];
+        if (/\s/.test(ch) || ch === "+") break;
+        if (ch === "-") {
+          if (isLetter(s[i - 1]) && isLetter(s[i + 1])) { word += ch; i++; continue; }
+          break;
+        }
+        word += ch;
+        i++;
+      }
+      if (!word) return null;
+      const index = indexByLower.get(word.toLowerCase());
+      if (index === undefined) return { unknown: word };
+      terms.push({ sign: sign, index: index });
+      sign = 1;
+      expectWord = false;
+    }
+    if (expectWord || !terms.length) return null;
+    return terms;
+  }
+
+  // Rang des getippten Ergebnisses im Vektorraum der Gleichung. 1 = bester Treffer.
+  function algebraRank(terms, resultIndex) {
+    const q = new Float64Array(DIM);
+    terms.forEach((term) => {
+      const off = term.index * DIM;
+      for (let d = 0; d < DIM; d++) q[d] += term.sign * VECTORS[off + d];
+    });
+    const ro = resultIndex * DIM;
+    let ref = 0;
+    for (let d = 0; d < DIM; d++) ref += q[d] * VECTORS[ro + d];
+    let better = 0;
+    for (let i = 0; i < N; i++) {
+      const off = i * DIM;
+      let s = 0;
+      for (let d = 0; d < DIM; d++) s += q[d] * VECTORS[off + d];
+      if (s > ref) better++;
+    }
+    return better + 1;
+  }
+
+  function trySingleWord(typed) {
+    const index = indexByLower.get(typed.toLowerCase());
+    if (index === undefined) {
+      reject("„" + typed + "“ steht nicht im wortschatz.");
+      return;
+    }
+    if (index === currentIndex) {
+      reject("„" + WORDS[index] + "“ ist schon das aktuelle wort.");
+      return;
+    }
+    if (path.some((step) => step.index === index)) {
+      reject("„" + WORDS[index] + "“ liegt schon auf deinem weg.");
+      return;
+    }
+    if (!isNeighbor(currentIndex, index)) {
+      reject("„" + WORDS[index] + "“ ist kein nachbar von „" + WORDS[currentIndex] +
+        "“ (abstand " + fmt(distance(index, currentIndex)) + ", erlaubt ≤ " + fmt(MAX_DIST) +
+        ") — oder als gleichung: „" + WORDS[currentIndex] + " - … + … = " + WORDS[index] + "“.");
+      return;
+    }
+    input.value = "";
+    moveTo(index, false);
+    input.focus();
+  }
+
+  function tryEquation(text) {
+    const parts = text.split("=");
+    if (parts.length !== 2) {
+      reject("eine gleichung hat genau ein = : „König - Mann + Frau = Königin“.");
+      return;
+    }
+    const rhs = parts[1].trim();
+    if (!rhs || /[+\-=]/.test(rhs)) {
+      reject("rechts vom = steht genau ein wort.");
+      return;
+    }
+    const resultIndex = indexByLower.get(rhs.toLowerCase());
+    if (resultIndex === undefined) {
+      reject("„" + rhs + "“ steht nicht im wortschatz.");
+      return;
+    }
+    const terms = parseTerms(parts[0]);
+    if (terms === null) {
+      reject("rechnung nicht lesbar — erlaubt sind + und - mit leerzeichen.");
+      return;
+    }
+    if (terms.unknown !== undefined) {
+      reject("„" + terms.unknown + "“ steht nicht im wortschatz.");
+      return;
+    }
+    if (terms.length < 2) {
+      reject("eine analogie braucht mindestens zwei wörter: „" + WORDS[currentIndex] + " + … = …“.");
+      return;
+    }
+    if (terms[0].sign !== 1 || terms[0].index !== currentIndex) {
+      reject("die gleichung muss beim aktuellen wort beginnen: „" + WORDS[currentIndex] + " …“.");
+      return;
+    }
+    if (resultIndex === currentIndex) {
+      reject("das ergebnis ist schon das aktuelle wort.");
+      return;
+    }
+    if (path.some((step) => step.index === resultIndex)) {
+      reject("„" + WORDS[resultIndex] + "“ liegt schon auf deinem weg.");
+      return;
+    }
+    const rank = algebraRank(terms, resultIndex);
+    if (rank > CONFIG.ANALOGY_RANK) {
+      reject("die gleichung führt nicht zu „" + WORDS[resultIndex] +
+        "“ (rang " + rank + " von " + N + ").");
+      return;
+    }
+    input.value = "";
+    moveTo(resultIndex, true);
+    input.focus();
+  }
+
+  // Der einzige Weg ins Netz: tippen. Kein Vorschlag, keine Auswahl.
+  function tryWord(raw) {
+    if (won) return;
+    const typed = normalizeExpression(raw);
+    if (!typed) return;
+    if (typed.indexOf("=") !== -1) tryEquation(typed);
+    else trySingleWord(typed);
+  }
+
+  function moveTo(nextIndex, viaAlgebra) {
+    if (won) return;
+    if (nextIndex === currentIndex) return;
+    if (path.some((step) => step.index === nextIndex)) {
+      setMessage("das wort liegt schon auf deinem weg.", "bad");
+      return;
+    }
+    const prevDist = currentDist();
+    const nextDist = distance(nextIndex, targetIndex);
+    const delta = nextDist - prevDist;
+    path.push({ index: nextIndex, distToTarget: nextDist, delta: delta, algebra: !!viaAlgebra });
+    currentIndex = nextIndex;
+    const prefix = viaAlgebra ? "analogie. " : "";
+    if (nextDist <= CONFIG.WIN_DISTANCE) {
+      winGame(nextDist);
+    } else if (delta < -0.01) {
+      setMessage(prefix + "näher. abstand " + fmt(prevDist) + " → " + fmt(nextDist) + ".", "good");
+    } else if (delta > 0.01) {
+      setMessage(prefix + "weiter weg. abstand " + fmt(prevDist) + " → " + fmt(nextDist) + ".", "bad");
+    } else {
+      setMessage(prefix + "gleicher abstand. " + fmt(nextDist) + ".", "");
+    }
+    updateHud();
+  }
+
+  function winGame(finalDist) {
+    won = true;
+    const bridges = path.length - 1;
+    winBridges.textContent = String(bridges);
+    const reached = currentIndex === targetIndex
+      ? "exakt am ziel"
+      : "angekommen über „" + WORDS[currentIndex] + "“ · " + fmt(finalDist);
+    const verdict = parBridges === null ? ""
+      : (bridges < parBridges ? " · kürzer als der nachbarweg"
+        : (bridges === parBridges ? " · nachbarweg erreicht" : ""));
+    winSub.textContent = (bridges === 1 ? "brücke" : "brücken") + " · " + reached + verdict;
+    winBox.className = "show";
+    input.disabled = true;
+    setMessage("ziel erreicht in " + bridges + " brücken.", "good");
+  }
+
+  function undoStep() {
+    if (path.length <= 1 || won) return;
+    path.pop();
+    currentIndex = path[path.length - 1].index;
+    setMessage("ein schritt zurück.", "");
+    updateHud();
+    input.focus();
+  }
+
+  // --- Zeiger ---
+  function canvasPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: (event.clientX - rect.left) * (view.w / rect.width), y: (event.clientY - rect.top) * (view.h / rect.height) };
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    dragging = true;
+    canvas.style.cursor = "grabbing";
+    dragMoved = 0;
+    spinVel = 0;
+    lastPointer = canvasPoint(event);
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch (error) {
+      // synthetische Zeiger (Tests) haben keine capture-id
+    }
+  });
+
+  canvas.addEventListener("pointermove", (event) => {
+    if (!dragging) return;
+    const point = canvasPoint(event);
+    const dx = point.x - lastPointer.x;
+    const dy = point.y - lastPointer.y;
+    dragMoved += Math.abs(dx) + Math.abs(dy);
+    yaw += dx * CONFIG.DRAG_YAW;
+    pitch = Math.max(-1.1, Math.min(1.1, pitch + dy * CONFIG.DRAG_PITCH));
+    spinVel = Math.max(-6, Math.min(6, dx * CONFIG.SPIN_IMPULSE * 60));
+    lastPointer = point;
+  });
+
+  canvas.addEventListener("pointerup", () => {
+    dragging = false;
+    canvas.style.cursor = "grab";
+  });
+
+  askForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    tryWord(input.value);
+  });
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      input.value = "";
+      input.blur();
+    } else if (event.key === "Backspace" && input.value === "") {
+      event.preventDefault();
+      undoStep();
+    }
+  });
+
+  document.getElementById("undo-btn").addEventListener("click", undoStep);
+  document.getElementById("new-btn").addEventListener("click", resetGame);
+  document.getElementById("win-new").addEventListener("click", resetGame);
+  document.getElementById("win-stay").addEventListener("click", () => { winBox.className = ""; });
+
+  // --- Schleife ---
+  let lastTime = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (dragging) {
+      spinVel = 0;
+    } else {
+      yaw += (CONFIG.AUTO_SPIN + spinVel) * dt;
+      spinVel *= Math.exp(-CONFIG.SPIN_DAMPING * dt);
+    }
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener("resize", resize);
+  resize();
+  resetGame();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
