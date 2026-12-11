@@ -10,57 +10,95 @@
     --line:rgba(255,255,255,.16); --line2:rgba(255,255,255,.08);
     --green:#7ee2a8; --red:#ff8a72; --bg:#050505;
     --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --token-size:clamp(44px,8vh,76px); --token-gap:clamp(6px,1.4vw,20px);
+    --token-text:clamp(11.2px,min(2.16vw,3.04vh),27.2px);
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
   body{font-family:var(--mono);-webkit-font-smoothing:antialiased}
   #grain{position:fixed;inset:0;pointer-events:none;opacity:.055;z-index:3;mix-blend-mode:screen}
-  #app{position:relative;height:100%;display:grid;grid-template-rows:auto 1fr auto}
-  header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;
+  #app{position:relative;height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto}
+  header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);
+    grid-template-areas:"brand words readout";align-items:start;gap:12px;
     padding:18px 22px 14px;border-bottom:1px solid var(--line)}
-  .brand{font-size:11px;letter-spacing:.28em;text-transform:uppercase}
-  .brand small{display:block;color:var(--dim);letter-spacing:.18em;font-size:9px;margin-top:5px}
-  .readout{display:flex;gap:26px;text-align:right}
+  .brand{grid-area:brand;min-width:0}
+  .brand small{display:block;overflow-wrap:anywhere}
+  .brand b{display:block;font-weight:400;text-transform:uppercase}
+  #word-summary{grid-area:words;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:clamp(6px,1.6vw,20px);margin:0;text-align:center}
+  .brand small,#word-summary dt{color:var(--dim);font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+  .brand b,#word-summary dd{margin:4px 0 0;font-size:clamp(13px,1.7vw,21px);overflow-wrap:anywhere}
+  #word-summary .goal{border-left:1px solid var(--line)}
+  #word-summary .goal dt{color:var(--ink)}
+  #target-word{font-weight:700}
+  .readout{grid-area:readout;display:flex;justify-content:flex-end;gap:clamp(8px,2vw,26px);text-align:right}
   .readout div{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
   .readout b{display:block;font-size:15px;letter-spacing:.02em;color:var(--ink);font-weight:400;margin-top:4px}
-  #stage{position:relative;min-height:0}
+  #stage{position:relative;min-height:0;background:var(--bg)}
   canvas{display:block;width:100%;height:100%}
+  #space{touch-action:none}
   .panel{position:absolute;pointer-events:none}
   .panel *{pointer-events:auto}
-  #pair{left:22px;top:16px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
-  #pair b{color:var(--ink);font-weight:400;letter-spacing:.06em}
-  #pair .arrow{color:var(--dim2);margin:0 10px}
-  #feedback{left:22px;bottom:20px;max-width:calc(100% - 220px)}
-  #message{font-size:10px;letter-spacing:.06em;color:var(--dim)}
+  #message{left:50%;bottom:20px;transform:translateX(-50%);width:max-content;
+    max-width:calc(100% - 220px);text-align:center;
+    font-size:10px;letter-spacing:.06em;color:var(--dim)}
   #message.is-good{color:var(--green)}
   #message.is-bad{color:var(--red)}
-  footer{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;align-items:center;
-    padding:14px 22px 16px;border-top:1px solid var(--line)}
-  #track{min-width:0;max-width:38ch}
-  #track .label{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim2);margin-bottom:6px}
-  #track ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:baseline;font-size:11px}
-  #track li{letter-spacing:.04em;white-space:nowrap}
-  #track li+li::before{content:"/";color:var(--dim2);margin:0 8px}
-  #track .is-green{color:var(--green)}
-  #track .is-red{color:var(--red)}
-  #controls{display:flex;justify-content:flex-end;gap:8px}
-  #ask{display:flex;align-items:center;gap:9px;justify-self:center;align-self:center;
-    border-bottom:1px solid var(--dim2);padding-bottom:6px;transition:border-color .18s}
-  #ask:focus-within{border-color:var(--ink)}
-  #ask .prompt{color:var(--dim);font-size:12px;line-height:1}
-  #word-input{font-family:var(--mono);font-size:13px;letter-spacing:.06em;background:transparent;border:0;
-    outline:0;color:var(--ink);width:clamp(160px,26vw,340px);padding:2px 0;border-radius:0}
-  #word-input::placeholder{color:var(--dim2);letter-spacing:.16em;text-transform:uppercase;font-size:10px}
-  #word-input:disabled{color:var(--dim)}
-  #ask.is-bad{border-color:var(--red);animation:nudge .16s linear 2}
+  #message.is-hint{color:var(--ink)}
+  footer{position:relative;padding:14px 22px 16px;border-top:1px solid var(--line)}
+  #help-btn{position:absolute;right:22px;bottom:16px}
+  #ask{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--token-gap);
+    grid-template-areas:"controls" "equation" "history"}
+  .token,.btn{border:1px solid var(--dim2);border-radius:0;background:transparent}
+  .token{display:grid;place-items:center;min-width:0;color:var(--ink);font:inherit;text-align:center}
+  #equation{grid-area:equation;container-type:inline-size;overflow:clip}
+  #equation-bar{display:flex;justify-content:center}
+  #draft-slot{position:relative;max-width:100%}
+  .draft{display:flex;align-items:center;gap:var(--token-gap);width:max-content;max-width:100cqw}
+  #next-draft{position:absolute;top:50%;left:calc(100% + var(--token-gap));transform:translateY(-50%)}
+  #next-draft[hidden]{display:none}
+  .word-token{min-height:var(--token-size);font-size:var(--token-text);line-height:1;
+    padding:.3em .55em;overflow-wrap:anywhere}
+  #current-word,#result-word{flex:none;max-width:min(65cqw,32ch)}
+  .operation{position:relative;flex:none;width:var(--token-size);height:var(--token-size);overflow:hidden;
+    font-size:calc(var(--token-size) * .55)}
+  #operation-glyph{display:grid;place-items:center;width:100%;height:100%}
+  .input-token{position:relative;min-width:3ch;overflow:hidden}
+  #draft .token:focus-within{border-color:var(--ink)}
+  #input-size{visibility:hidden;white-space:pre}
+  #operation-input,#word-input{position:absolute;inset:0;width:100%;height:100%;
+    border:0;outline:0;background:transparent;color:inherit;font:inherit;text-align:center}
+  #operation-input{padding:0;color:transparent;caret-color:var(--ink)}
+  #operation-input::placeholder,#next-draft .operation{color:var(--dim2);opacity:1}
+  #operation-input::selection{background:transparent;color:transparent}
+  #word-input{padding-inline:.55em}
+  #word-input::placeholder,#word-input:disabled,#next-draft .input-token{color:var(--dim)}
+  #ask.is-bad #draft .token:focus-within{border-color:var(--red);animation:nudge var(--nudge-time) var(--ease) 2}
   @keyframes nudge{0%,100%{transform:translateX(0)}30%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
+  #track{grid-area:history;justify-self:center;width:min(100%,68ch);display:flex;flex-direction:column;
+    min-width:0;height:clamp(48px,9vh,96px);text-align:center}
+  #track .label{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+  #path-list{list-style:none;margin:0;padding:0;overflow:auto;overscroll-behavior:contain}
+  #path-list:empty::before{content:"noch keine züge";font-size:11px;color:var(--dim)}
+  #path-list li{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;
+    padding-block:2px;font-size:12px}
+  #path-list .token{padding:3px 6px;overflow-wrap:anywhere}
+  #path-list .is-green{color:var(--green)}
+  #path-list .is-red{color:var(--red)}
+  #controls{grid-area:controls;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
   .btn{font-family:var(--mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;
-    padding:9px 12px;border:1px solid var(--dim2);background:transparent;color:var(--dim);cursor:pointer}
+     padding:9px 12px;color:var(--dim);cursor:pointer}
   .btn:hover{border-color:var(--ink);color:var(--ink)}
   .btn.primary{border-color:var(--ink);color:var(--ink)}
   .btn.primary:hover{background:var(--ink);color:#000}
+  #help-dialog{width:min(52ch,calc(100% - 28px));padding:24px;
+    border:1px solid var(--dim2);background:var(--bg);color:var(--ink);font-size:13px;line-height:1.55}
+  #help-dialog::backdrop{background:rgba(5,5,5,.82)}
+  #help-dialog h2{margin:0;font-size:17px}
+  #help-dialog ul{padding-left:1.5em}
+  #help-dialog form{display:flex;flex-wrap:wrap;gap:8px}
   #legend{right:22px;bottom:20px;text-align:right;font-size:9px;letter-spacing:.12em;
-    text-transform:uppercase;color:var(--dim2);line-height:2}
+     text-transform:uppercase;color:var(--dim2);line-height:2}
   #legend s{display:inline-block;width:14px;height:1px;margin-right:8px;vertical-align:middle;text-decoration:none}
   #legend .g{background:var(--green)}#legend .r{background:var(--red)}#legend .w{background:var(--dim)}
   #win{position:absolute;inset:0;display:none;place-items:center;background:rgba(5,5,5,.82)}
@@ -71,15 +109,22 @@
   #win .sub{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin-bottom:24px}
   #win button{margin:0 4px}
   #hint{position:absolute;right:22px;top:16px;font-size:9px;letter-spacing:.14em;
-    text-transform:uppercase;color:var(--dim2);text-align:right;line-height:1.9}
+     text-transform:uppercase;color:var(--dim2);text-align:right;line-height:1.9}
+  @media (max-width:900px){
+    footer{display:grid;gap:var(--token-gap)}
+    #help-btn{position:static;justify-self:end}
+  }
+  @media (max-width:850px){
+    header{grid-template-columns:minmax(0,1fr) minmax(0,2fr);
+      grid-template-areas:"brand readout" "words words"}
+  }
   @media (max-width:720px){
     #legend, #hint{display:none}
-    #feedback{max-width:calc(100% - 44px)}
-    footer{grid-template-columns:1fr auto;grid-auto-rows:auto;gap:12px 16px}
-    #track{grid-column:1 / -1;order:2;max-width:none}
-    #ask{grid-column:1;order:1;justify-self:start}
-    #controls{grid-column:2;order:1}
-    #word-input{width:min(44vw,300px)}
+    #message{max-width:calc(100% - 44px)}
+    header,footer{padding-inline:12px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #ask.is-bad #draft .token:focus-within{animation:none}
   }
 </style>
 </head>
@@ -87,47 +132,93 @@
 <div id="grain"></div>
 <div id="app">
   <header>
-    <div class="brand">word bridge<small>semantischer raum / vektor-algebra</small></div>
+    <div class="brand">
+      <small>vektor-algebra</small>
+      <b>word bridge</b>
+    </div>
+    <dl id="word-summary">
+      <div><dt>Aktuelles Wort</dt><dd id="end-word">…</dd></div>
+      <div class="goal"><dt>Zielwort</dt><dd id="target-word">…</dd></div>
+    </dl>
     <div class="readout">
-      <div>brücken<b id="step-count">0</b></div>
+      <div>züge<b id="step-count">0</b></div>
       <div>abstand zum ziel<b id="dist-now">–</b></div>
-      <div>nachbarweg<b id="min-bridges">–</b></div>
       <div>wörter<b id="vocab-count">–</b></div>
     </div>
   </header>
   <div id="stage">
     <canvas id="space" style="cursor:grab"></canvas>
-    <div class="panel" id="pair"><b id="start-word">…</b><span class="arrow">→</span><b id="target-word">…</b></div>
-    <div class="panel" id="message"></div>
+    <div class="panel" id="message" role="status"></div>
     <div class="panel" id="legend">
       <div><s class="w"></s>dein weg</div>
       <div><s class="g"></s>näher am ziel</div>
       <div><s class="r"></s>weiter weg</div>
     </div>
-    <div class="panel" id="hint">wort = nachbar<br>gleichung:<br>König - Mann + Frau = Königin<br>ziehen = drehen</div>
+    <div class="panel" id="hint">ziehen zum drehen<br>scrollen zum zoomen<br>× filtert nach kontext</div>
     <div id="win">
       <div class="box">
         <h2>ziel erreicht</h2>
-        <p class="big" id="win-bridges">0</p>
-        <p class="sub" id="win-sub">brücken</p>
+        <p class="big" id="win-steps">0</p>
+        <p class="sub" id="win-sub">züge</p>
         <button class="btn primary" id="win-new" type="button">neues paar</button>
         <button class="btn" id="win-stay" type="button">weiter schauen</button>
       </div>
     </div>
   </div>
   <footer>
-    <div id="track"><div class="label">weg</div><ol id="path-list"></ol></div>
     <form id="ask" autocomplete="off">
-      <span class="prompt">&rsaquo;</span>
-      <input id="word-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off"
-             spellcheck="false" placeholder="wort oder gleichung" aria-label="wort oder gleichung">
+      <div id="controls">
+        <button class="btn" id="undo-btn" type="button">zurück</button>
+        <button class="btn" id="hint-btn" type="button">ich stecke fest</button>
+        <button class="btn primary" id="new-btn" type="button">neues paar</button>
+      </div>
+      <div id="equation">
+        <div id="equation-bar">
+          <div id="draft-slot">
+            <div id="draft" class="draft">
+              <span id="current-word" class="token word-token"></span>
+              <label class="token operation">
+                <span id="operation-glyph" aria-hidden="true"></span>
+                <input id="operation-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off"
+                       spellcheck="false" enterkeyhint="next" placeholder="+" aria-label="Rechenzeichen: Plus, Minus oder Stern">
+              </label>
+              <label id="input-token" class="token word-token input-token">
+                <span id="input-size" aria-hidden="true">Wort</span>
+                <input id="word-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off"
+                       spellcheck="false" enterkeyhint="go" placeholder="Wort" aria-label="Wort oder Rechnung eingeben">
+              </label>
+            </div>
+            <div id="next-draft" class="draft" aria-hidden="true" hidden>
+              <span id="result-word" class="token word-token"></span>
+              <span class="token operation">+</span>
+              <span class="token word-token input-token">Wort</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="track">
+        <div class="label" id="history-label">rechenweg · hinweise: <span id="hint-count">0</span></div>
+        <ol id="path-list" tabindex="0" aria-labelledby="history-label"></ol>
+      </div>
+      <button type="submit" hidden>ausrechnen</button>
     </form>
-    <div id="controls">
-      <button class="btn" id="undo-btn" type="button">zurück</button>
-      <button class="btn primary" id="new-btn" type="button">neues paar</button>
-    </div>
+    <button class="btn" id="help-btn" type="button" aria-haspopup="dialog">Spielinfo</button>
   </footer>
 </div>
+<dialog id="help-dialog" aria-labelledby="help-title">
+  <h2 id="help-title">So spielst du Word Bridge</h2>
+  <p>Finde vom Startwort in möglichst wenigen Zügen zum exakten Zielwort. Tippe ein Rechenzeichen, dann ein Wort und drücke Enter.</p>
+  <ul>
+    <li><b>+</b> verbindet das aktuelle Wort mit dem eingegebenen Wort.</li>
+    <li><b>−</b> zieht die Bedeutung des eingegebenen Worts ab.</li>
+    <li><b>×</b> sucht im Umfeld des eingegebenen Worts nach dem besten Treffer für das aktuelle Wort. Tippe dafür <b>*</b>.</li>
+  </ul>
+  <p>Grün heißt näher am Ziel, Rot weiter weg. Ziehen dreht die Wolke, Scrollen zoomt. Fahr mit der Maus über einen Punkt, um sein Wort zu sehen.</p>
+  <form method="dialog">
+    <button class="btn primary" autofocus>Weiterspielen</button>
+    <button class="btn" id="sound-test-btn" type="button">Ton testen</button>
+  </form>
+</dialog>
 <script src="data/vocab.js"></script>
 <script>
 (function () {
@@ -147,8 +238,6 @@
 
   // --- Spielgefühl: alle Stellschrauben hier ---
   const CONFIG = {
-    WIN_DISTANCE: 0.5,     // ab hier gilt das Ziel als erreicht
-    ANALOGY_RANK: 60,      // Ergebnis einer Gleichung gilt bis zu diesem Rang (von N)
     CLOUD_POINTS: 1400,    // so viele Hintergrundpunkte, der Rest bleibt unsichtbar
     AUTO_SPIN: 0.075,      // rad/s, Grunddrehung des Raums
     DRAG_YAW: 0.008,       // rad je Pixel beim Ziehen
@@ -156,15 +245,69 @@
     SPIN_IMPULSE: 0.5,     // Nachlauf nach dem Loslassen, rad/s je Pixel
     SPIN_DAMPING: 2.6,     // wie schnell der Nachlauf ausklingt (1/s)
     CAMERA: 3.6,           // Kameraabstand in Welteinheiten
-    FOV: 0.92,             // Bildweite, relativ zur kürzeren Bildkante
+    FOV: 1.4,              // Bildweite, relativ zur kürzeren Bildkante
+    ZOOM_MIN: 0.5,         // kleinste Bildweite relativ zum Start
+    ZOOM_MAX: 4,           // größte Bildweite relativ zum Start
+    ZOOM_SPEED: 0.0015,    // logarithmische Zoomänderung je Scrollpixel
+    ZOOM_EASING: 14,       // Annäherung an die gewünschte Bildweite (1/s)
+    ZOOM_DETENT: 0.13,     // Abstand zwischen hörbaren Rasterstufen auf der logarithmischen Zoomskala
+    HOVER_RADIUS: 7,       // Trefferbereich um einen Wolkenpunkt in CSS-Pixeln
+    HOVER_LABEL_SIZE: 12,  // Schriftgröße der eingeblendeten Wörter
+    HOVER_LABEL_PADDING: 4, // Rand um das eingeblendete Wort
+    DISTANCE_EPSILON: 0.01, // Kleinere Änderungen gelten als gleicher Abstand
+    DISTANCE_FLASH_MS: 680, // Dauer des kurzen Farbsignals im Hintergrund
+    DISTANCE_FLASH_STRENGTH: 21, // Farbanteil am hellsten Punkt des Aufleuchtens
+    DISTANCE_FLASH_PEAK: 0.16, // Anteil der Dauer bis zur größten Helligkeit
+    CONTEXT_NEIGHBORS: 128, // × sucht nur in dieser Nachbarschaft des Kontextworts
+    EASE: "cubic-bezier(.22,.75,.25,1)",
+    OPERATION_MS: 260,     // Laufzeit der Rechenzeichen-Trommel
+    MOVE_MS: 390,          // Rechenleiste nach links schieben
+    NUDGE_MS: 160,         // Dauer einer Bewegung bei ungültiger Eingabe
+    HINT_TRIALS: 8,        // geprüfte Rechnungen je Bauart: +, − oder − und +
+    SOUND_ENVELOPE_POINTS: 32, // Glatte Lautstärkekurve ohne hörbare Kanten
+    SOUND_LEAD: 0.008,     // Vorlauf für den Audiopuffer in Sekunden
+    SOUND_BUFFER: 0.12,    // Länge des Rauschpuffers für die Tastengeräusche
+    SOUND_FILTER_Q: 0.8,   // Breiter Filter ohne ausgeprägte Tonhöhe
+    SOUND_INTERVAL: { turn: 0.085, scroll: 0.035 }, // Mindestabstand der Klicks in Sekunden
+    SOUNDS: {             // Gedämpfte Impulse und Sinustöne: Frequenzen in Hz, Zeit in Sekunden
+      key: [
+        { frequency: 540, duration: 0.042, volume: 0.11 },
+        { tone: true, frequency: 740, delay: 0.005, duration: 0.052, volume: 0.08 },
+      ],
+      enter: [
+        { frequency: 780, duration: 0.042, volume: 0.15 },
+        { tone: true, frequency: 740, delay: 0.010, duration: 0.072, volume: 0.13 },
+      ],
+      closer: [
+        { frequency: 650, duration: 0.033, volume: 0.09 },
+        { tone: true, frequency: 660, delay: 0.008, duration: 0.054, volume: 0.10 },
+        { tone: true, frequency: 880, delay: 0.058, duration: 0.069, volume: 0.10 },
+      ],
+      farther: [
+        { frequency: 650, duration: 0.033, volume: 0.09 },
+        { tone: true, frequency: 840, delay: 0.008, duration: 0.054, volume: 0.10 },
+        { tone: true, frequency: 560, delay: 0.058, duration: 0.069, volume: 0.10 },
+      ],
+      turn: [
+        { frequency: 490, duration: 0.034, volume: 0.10 },
+        { tone: true, frequency: 520, delay: 0.006, duration: 0.043, volume: 0.06 },
+      ],
+      scroll: [
+        { frequency: 800, duration: 0.029, volume: 0.13 },
+        { tone: true, frequency: 620, delay: 0.006, duration: 0.035, volume: 0.08 },
+      ],
+    },
   };
 
   const WORDS = DATA.words;
   const DIM = DATA.dim;
   const N = WORDS.length;
   const PCA = DATA.pca;
-  // Spielregel aus den Daten: ein Schritt ist höchstens so weit.
-  const MAX_DIST = DATA.maxDistance;
+  const OPERATIONS = ["+", "−", "×"];
+  const LEADING_OPERATION = /^\s*([+−–—×*-])\s*/;
+  const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const SOUND_ENVELOPE = Float32Array.from({ length: CONFIG.SOUND_ENVELOPE_POINTS }, (_, i) =>
+    Math.sin(Math.PI * i / (CONFIG.SOUND_ENVELOPE_POINTS - 1)) ** 2);
 
   const bytes = new Uint8Array(Array.from(atob(DATA.vectors), (c) => c.charCodeAt(0)));
   const VECTORS = new Int8Array(bytes.buffer);
@@ -180,6 +323,10 @@
     return sum / (127 * 127);
   }
 
+  // Die Quantisierung verändert die Vektorlängen leicht.
+  const SQUARED_LENGTHS = Float64Array.from(WORDS, (_, index) => dot(index, index));
+  const INVERSE_LENGTHS = SQUARED_LENGTHS.map((length) => 1 / Math.sqrt(length));
+
   function distance(a, b) {
     return a === b ? 0 : 1 - dot(a, b);
   }
@@ -189,37 +336,60 @@
   let targetIndex = 0;
   let currentIndex = 0;
   let path = [];
+  const hintsByPath = new Map();
+  let hintCount = 0;
   let refMax = 1;
-  let parBridges = null;
   let won = false;
   let lastLevelKey = "";
   let yaw = -0.5;
   let pitch = -0.28;
+  let zoom = 1;
+  let targetZoom = 1;
+  let zoomDetent = 0;
+  let hoverPointer = null;
+  let distanceFlash = null;
+  let selectedOperation = "";
+  let moveAnimation = null;
   let dragging = false;
   let dragMoved = 0;
   let spinVel = 0;
   let lastPointer = { x: 0, y: 0 };
+  let audioContext = null;
+  let soundBuffer = null;
+  let pendingSound = "";
+  const lastSoundAt = new Map();
 
   // --- DOM ---
+  const stage = document.getElementById("stage");
   const canvas = document.getElementById("space");
   const ctx = canvas.getContext("2d");
-  const startEl = document.getElementById("start-word");
+  const endEl = document.getElementById("end-word");
   const targetEl = document.getElementById("target-word");
   const messageEl = document.getElementById("message");
   const pathList = document.getElementById("path-list");
+  const undoButton = document.getElementById("undo-btn");
+  const hintButton = document.getElementById("hint-btn");
+  const hintCountEl = document.getElementById("hint-count");
   const stepCount = document.getElementById("step-count");
   const distNow = document.getElementById("dist-now");
   const vocabCount = document.getElementById("vocab-count");
-  const minBridgesEl = document.getElementById("min-bridges");
   const winBox = document.getElementById("win");
-  const winBridges = document.getElementById("win-bridges");
+  const winSteps = document.getElementById("win-steps");
   const winSub = document.getElementById("win-sub");
   const askForm = document.getElementById("ask");
+  const operationInput = document.getElementById("operation-input");
   const input = document.getElementById("word-input");
+  const inputSize = document.getElementById("input-size");
+  const equationBar = document.getElementById("equation-bar");
+  const draft = document.getElementById("draft");
+  const nextDraft = document.getElementById("next-draft");
+  const currentWordEl = document.getElementById("current-word");
+  const resultWordEl = document.getElementById("result-word");
+  const operationGlyph = document.getElementById("operation-glyph");
 
+  askForm.style.setProperty("--ease", CONFIG.EASE);
+  askForm.style.setProperty("--nudge-time", CONFIG.NUDGE_MS + "ms");
   vocabCount.textContent = String(N);
-  document.getElementById("hint").innerHTML =
-    "wort = nachbar (≤ " + fmt(MAX_DIST) + ")<br>gleichung:<br>König - Mann + Frau = Königin<br>ziehen = drehen";
   document.getElementById("grain").style.backgroundImage =
     'url("data:image/svg+xml;utf8,' + encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220">' +
@@ -232,12 +402,92 @@
     messageEl.className = "panel is-" + (kind || "");
   }
 
+  function enableSound() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    try {
+      if (!audioContext) {
+        audioContext = new Audio();
+        const rate = audioContext.sampleRate;
+        soundBuffer = audioContext.createBuffer(1, Math.ceil(rate * CONFIG.SOUND_BUFFER), rate);
+        const samples = soundBuffer.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+        audioContext.addEventListener("statechange", () => {
+          if (audioContext.state !== "running" || !pendingSound) return;
+          const cue = pendingSound;
+          pendingSound = "";
+          playSound(cue);
+        });
+      }
+      if (audioContext.state !== "running") audioContext.resume().catch(() => {});
+    } catch (error) {
+      // Das Spiel bleibt auch ohne verfügbaren Audioausgang bedienbar.
+    }
+  }
+
+  function playSound(name, defer = !(name in CONFIG.SOUND_INTERVAL)) {
+    if (!audioContext || !soundBuffer || audioContext.state === "closed") return;
+    if (audioContext.state !== "running") {
+      if (defer) pendingSound = name;
+      return;
+    }
+    const now = audioContext.currentTime;
+    const interval = CONFIG.SOUND_INTERVAL[name];
+    if (interval !== undefined) {
+      if (now - (lastSoundAt.get(name) ?? -Infinity) < interval) return;
+      lastSoundAt.set(name, now);
+    }
+    for (const { frequency, delay = 0, duration, volume, tone = false } of CONFIG.SOUNDS[name]) {
+      const start = now + CONFIG.SOUND_LEAD + delay;
+      const end = start + duration;
+      const source = tone ? audioContext.createOscillator() : audioContext.createBufferSource();
+      const filter = tone ? null : audioContext.createBiquadFilter();
+      const gain = audioContext.createGain();
+      gain.gain.setValueCurveAtTime(SOUND_ENVELOPE.map((level) => level * volume), start, duration);
+      gain.connect(audioContext.destination);
+      source.addEventListener("ended", () => {
+        source.disconnect();
+        filter?.disconnect();
+        gain.disconnect();
+      }, { once: true });
+      if (filter) {
+        source.buffer = soundBuffer;
+        filter.type = "lowpass";
+        filter.frequency.value = frequency;
+        filter.Q.value = CONFIG.SOUND_FILTER_Q;
+        source.connect(filter).connect(gain);
+        const offset = Math.random() * (soundBuffer.duration - duration);
+        source.start(start, offset, duration);
+      } else {
+        source.frequency.value = frequency;
+        source.connect(gain);
+        source.start(start);
+        source.stop(end);
+      }
+    }
+  }
+
   function fmt(value) {
     return value.toFixed(2);
   }
 
   function currentDist() {
     return distance(currentIndex, targetIndex);
+  }
+
+  function showDistanceFeedback(delta) {
+    distanceFlash?.cancel();
+    if (Math.abs(delta) <= CONFIG.DISTANCE_EPSILON) return;
+    const surface = won ? winBox : stage;
+    const base = getComputedStyle(surface).backgroundColor;
+    const color = delta < 0 ? COLOR.green : COLOR.red;
+    playSound(delta < 0 ? "closer" : "farther");
+    const tint = `color-mix(in srgb, rgb(${color}) ${CONFIG.DISTANCE_FLASH_STRENGTH}%, ${base})`;
+    distanceFlash = surface.animate([
+      { backgroundColor: base },
+      { backgroundColor: tint, offset: CONFIG.DISTANCE_FLASH_PEAK },
+      { backgroundColor: base },
+    ], { duration: CONFIG.DISTANCE_FLASH_MS, easing: CONFIG.EASE });
   }
 
   // --- Welt: Richtung aus der 3D-Lage, Länge aus dem echten Abstand ---
@@ -258,6 +508,7 @@
   let view = { w: 0, h: 0, scale: 1, cx: 0, cy: 0, dpr: 1 };
 
   function resize() {
+    hoverPointer = null;
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.max(1, Math.round(rect.width * dpr));
@@ -286,7 +537,7 @@
     const y1 = p[1] * cam.cp - z1 * cam.sp;
     const z2 = p[1] * cam.sp + z1 * cam.cp;
     const depth = CONFIG.CAMERA - z2;
-    const k = view.scale / Math.max(0.35, depth);
+    const k = view.scale * zoom / Math.max(0.35, depth);
     return { x: view.cx + x1 * k, y: view.cy - y1 * k, z: z2, k: k, depth: depth };
   }
 
@@ -424,16 +675,24 @@
     });
   }
 
-  // Der Wortraum als Punktwolke: alle Wörter, die nicht zum Weg oder zur
-  // Reichweite gehören, bleiben als feine Punkte im Hintergrund.
+  // Die Hintergrundpunkte bleiben bis auf den Treffer unter dem Zeiger unbeschriftet.
   function drawCloud(exclude) {
     const points = cloudPoints();
     const buckets = [[], [], []];
+    let hovered = null;
+    let nearest = (CONFIG.HOVER_RADIUS * view.dpr) ** 2;
     for (let s = 0; s < CLOUD_INDICES.length; s++) {
       const i = CLOUD_INDICES[s];
       if (exclude.has(i)) continue;
       const p = project([points[s * 3], points[s * 3 + 1], points[s * 3 + 2]]);
       if (p.x < -4 || p.y < -4 || p.x > view.w + 4 || p.y > view.h + 4) continue;
+      if (hoverPointer) {
+        const distanceSquared = (p.x - hoverPointer.x) ** 2 + (p.y - hoverPointer.y) ** 2;
+        if (distanceSquared < nearest) {
+          nearest = distanceSquared;
+          hovered = { index: i, point: p };
+        }
+      }
       const near = Math.max(0, Math.min(1, (p.z + 1) / 2));
       buckets[near < 0.4 ? 0 : (near < 0.75 ? 1 : 2)].push(p);
     }
@@ -448,8 +707,9 @@
       });
       ctx.fill();
     });
+    return hovered;
   }
-  // --- Knoten: nur was der Spieler schon getippt hat ---
+  // --- Knoten auf dem Weg und das Ziel ---
   function collectNodes() {
     const nodes = [{ index: targetIndex, kind: "target", world: [0, 0, 0] }];
     path.forEach((step) => {
@@ -464,13 +724,11 @@
     return nodes;
   }
 
-  function drawLabel(text, p, alpha, size, upper) {
-    const fontSize = (size || 10) * view.dpr;
-    const label = upper ? text.toUpperCase() : text;
+  function drawLabel(text, p, alpha, size, boxed = false) {
+    const fontSize = size * view.dpr;
     ctx.font = fontSize + "px ui-monospace, Menlo, monospace";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(255,255,255," + alpha + ")";
-    const width = ctx.measureText(label).width;
+    const width = ctx.measureText(text).width;
     let x = p.x + 9 * view.dpr;
     if (x + width > view.w - 12) {
       ctx.textAlign = "right";
@@ -479,7 +737,16 @@
       ctx.textAlign = "left";
     }
     const y = Math.max(fontSize, Math.min(view.h - 10, p.y - 1));
-    ctx.fillText(label, x, y);
+    if (boxed) {
+      const padding = CONFIG.HOVER_LABEL_PADDING * view.dpr;
+      const left = ctx.textAlign === "left" ? x : x - width;
+      x = Math.max(padding, Math.min(view.w - width - padding, left));
+      ctx.textAlign = "left";
+      ctx.fillStyle = "rgba(5,5,5,0.95)";
+      ctx.fillRect(x - padding, y - fontSize / 2 - padding, width + 2 * padding, fontSize + 2 * padding);
+    }
+    ctx.fillStyle = "rgba(255,255,255," + alpha + ")";
+    ctx.fillText(text, x, y);
   }
 
   function drawTarget(p) {
@@ -520,7 +787,7 @@
 
     const nodes = collectNodes();
     const shown = new Set(nodes.map((node) => node.index));
-    drawCloud(shown);
+    const hovered = drawCloud(shown);
 
     nodes.forEach((node) => { node.screen = project(node.world); });
     nodes.sort((a, b) => a.screen.z - b.screen.z);
@@ -531,8 +798,8 @@
       const b = nodes.find((n) => n.index === path[i].index);
       if (!a || !b) continue;
       const delta = path[i].delta;
-      const color = delta < -0.01 ? "rgba(" + COLOR.green + ",0.8)"
-        : (delta > 0.01 ? "rgba(" + COLOR.red + ",0.75)" : "rgba(255,255,255,0.4)");
+      const color = delta < -CONFIG.DISTANCE_EPSILON ? "rgba(" + COLOR.green + ",0.8)"
+        : (delta > CONFIG.DISTANCE_EPSILON ? "rgba(" + COLOR.red + ",0.75)" : "rgba(255,255,255,0.4)");
       line(a.screen, b.screen, color, 1.2);
     }
 
@@ -545,8 +812,8 @@
         return;
       }
       const isCurrent = node.kind === "current";
-      const color = node.delta < -0.01 ? COLOR.green
-        : (node.delta > 0.01 ? COLOR.red : "255,255,255");
+      const color = node.delta < -CONFIG.DISTANCE_EPSILON ? COLOR.green
+        : (node.delta > CONFIG.DISTANCE_EPSILON ? COLOR.red : "255,255,255");
       ctx.fillStyle = "rgba(" + color + "," + (isCurrent ? 1 : 0.9 * depthAlpha) + ")";
       ctx.beginPath();
       ctx.arc(p.x, p.y, (isCurrent ? 4.6 : 3) * view.dpr, 0, Math.PI * 2);
@@ -564,6 +831,7 @@
       }
       drawLabel(WORDS[node.index], p, isCurrent ? 1 : 0.82 * depthAlpha, isCurrent ? 12 : 10);
     });
+    if (hovered) drawLabel(WORDS[hovered.index], hovered.point, 1, CONFIG.HOVER_LABEL_SIZE, true);
   }
 
   // --- Spiel ---
@@ -572,12 +840,14 @@
     if (levels.length) {
       const fresh = levels.filter((lv) => lv.start + "→" + lv.target !== lastLevelKey);
       const pool = fresh.length ? fresh : levels;
-      const pick = pool[Math.floor(Math.random() * pool.length)];
+      // Das Einstiegspaar hat einen kurzen Weg mit Addition und Subtraktion.
+      const first = !lastLevelKey && pool.find((lv) => lv.start === "Gasse" && lv.target === "Bahnhof");
+      const pick = first || pool[Math.floor(Math.random() * pool.length)];
       const s = indexByLower.get(pick.start.toLowerCase());
       const t = indexByLower.get(pick.target.toLowerCase());
       if (s !== undefined && t !== undefined && s !== t) {
         lastLevelKey = pick.start + "→" + pick.target;
-        return [s, t, pick.minBridges];
+        return [s, t];
       }
     }
     const s = Math.floor(Math.random() * N);
@@ -587,94 +857,202 @@
       const d = distance(s, t);
       if (d > 1.05 && d < 1.25) break;
     }
-    return [s, t, null];
+    return [s, t];
   }
 
   function resetGame() {
-    const pair = pickLevel();
-    startIndex = pair[0];
-    targetIndex = pair[1];
-    parBridges = pair[2];
+    clearPreview();
+    distanceFlash?.cancel();
+    hoverPointer = null;
+    [startIndex, targetIndex] = pickLevel();
     currentIndex = startIndex;
-    path = [{ index: startIndex, distToTarget: distance(startIndex, targetIndex), delta: 0 }];
+    path = [{ index: startIndex, delta: 0 }];
+    hintsByPath.clear();
+    hintCount = 0;
     won = false;
     winBox.className = "";
     refMax = 0.001;
     for (let i = 0; i < N; i++) {
       if (i !== targetIndex) refMax = Math.max(refMax, distance(i, targetIndex));
     }
-    startEl.textContent = WORDS[startIndex];
     targetEl.textContent = WORDS[targetIndex];
-    input.value = "";
-    input.disabled = false;
-    setMessage("nachbarwort (abstand ≤ " + fmt(MAX_DIST) + ") oder gleichung: „" +
-      WORDS[currentIndex] + " - … + … = …“.", "");
+    resetInput();
+    askForm.classList.remove("is-bad");
+    setMessage("tippe +, − oder *, dann einen begriff und drücke enter.", "");
     updateHud();
-    input.focus();
+    operationInput.focus();
   }
 
   function updateHud() {
     stepCount.textContent = String(Math.max(0, path.length - 1));
-    minBridgesEl.textContent = parBridges === null ? "–" : String(parBridges);
+    hintCountEl.textContent = String(hintCount);
+    hintButton.hidden = won;
+    operationInput.disabled = won;
+    input.disabled = won;
     distNow.textContent = fmt(currentDist());
-    while (pathList.firstChild) pathList.removeChild(pathList.firstChild);
-    path.forEach((step, i) => {
+    currentWordEl.textContent = WORDS[currentIndex];
+    endEl.textContent = WORDS[currentIndex];
+    pathList.replaceChildren();
+    path.slice(1).forEach((step) => {
       const li = document.createElement("li");
-      li.textContent = WORDS[step.index];
-      if (i > 0) li.className = step.delta < -0.01 ? "is-green" : (step.delta > 0.01 ? "is-red" : "");
+      const addToken = (text, className = "token") => {
+        const token = document.createElement("span");
+        token.className = className;
+        token.textContent = text;
+        li.append(token);
+      };
+      step.terms.forEach((term, j) => {
+        if (j > 0) addToken(term.op);
+        addToken(WORDS[term.index]);
+      });
+      addToken("=");
+      const color = step.delta < -CONFIG.DISTANCE_EPSILON ? " is-green"
+        : (step.delta > CONFIG.DISTANCE_EPSILON ? " is-red" : "");
+      addToken(WORDS[step.index], "token" + color);
       pathList.appendChild(li);
     });
+    pathList.scrollTop = pathList.scrollHeight;
   }
 
-  function isNeighbor(a, b) {
-    return a !== b && distance(a, b) <= MAX_DIST + 1e-9;
+  async function selectOperation(op, animate = true) {
+    operationInput.value = op;
+    if (op === selectedOperation && animate) return;
+    const previous = OPERATIONS.indexOf(operationGlyph.textContent);
+    const next = OPERATIONS.indexOf(op);
+    selectedOperation = op;
+    operationGlyph.getAnimations().forEach((animation) => animation.cancel());
+    if (!op || !animate || REDUCED_MOTION.matches || previous === next) {
+      operationGlyph.textContent = op;
+      return;
+    }
+
+    const forward = previous === -1 || (next - previous + OPERATIONS.length) % OPERATIONS.length === 1;
+    const direction = forward ? -1 : 1;
+    const duration = CONFIG.OPERATION_MS / 2;
+    if (previous !== -1) {
+      const outgoing = operationGlyph.animate([
+        { transform: "none" },
+        { transform: `translateY(${direction * 100}%)` },
+      ], { duration, easing: "ease-in", fill: "forwards" });
+      try {
+        await outgoing.finished;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        throw error;
+      }
+      outgoing.cancel();
+    }
+    operationGlyph.textContent = op;
+    operationGlyph.animate([
+      { transform: `translateY(${-direction * 100}%)` },
+      { transform: "none" },
+    ], { duration, easing: CONFIG.EASE });
   }
 
-  function reject(text) {
+  function setInput(text) {
+    input.value = text;
+    inputSize.textContent = text || input.placeholder;
+  }
+
+  function resetInput() {
+    setInput("");
+    selectOperation("", false);
+  }
+
+  function reject(text, field = input) {
     setMessage(text, "bad");
+    field.focus();
+    field.select();
     askForm.classList.remove("is-bad");
     void askForm.offsetWidth; // Animation neu starten
     askForm.classList.add("is-bad");
-    window.setTimeout(() => askForm.classList.remove("is-bad"), 400);
-    input.select();
   }
 
-  // --- Eingabe: ein Nachbarwort oder eine semantische Gleichung ---
-  // Beides wird getippt, nie vorgeschlagen.
+  // --- Eingabe: Begriffe addieren, abziehen oder nach Kontext filtern ---
 
   const isLetter = (c) => !!c && /[A-Za-zÄÖÜäöüß]/.test(c);
 
   function normalizeExpression(raw) {
-    return raw.replace(/[\u2212\u2013\u2014]/g, "-").trim();
+    return raw.normalize("NFC").replace(/[–—]/g, "−").replace(/\*/g, "×").trim();
   }
 
-  // Liest „König - Mann + Frau“ als Folge von {sign, index}.
-  // Ein Bindestrich zwischen zwei Buchstaben bleibt Wortbestandteil (E-Mail).
-  function parseTerms(text) {
-    const s = normalizeExpression(text);
-    if (!s) return null;
-    const terms = [];
-    let sign = 1;
-    let expectWord = true;
+  function normalizeOperation(op) {
+    return op === "-" ? "−" : normalizeExpression(op);
+  }
+
+  function readOperation(event) {
+    if (event.isComposing || moveAnimation) return;
+    const text = event.data ?? operationInput.value;
+    const leading = LEADING_OPERATION.exec(text);
+    if (!text.trim()) {
+      selectOperation("", false);
+      return;
+    }
+
+    const rest = leading ? text.slice(leading[0].length) : "";
+    if (!leading || LEADING_OPERATION.test(rest)) {
+      operationInput.value = selectedOperation;
+      reject("gib ein rechenzeichen ein: +, − oder *.", operationInput);
+      return;
+    }
+    selectOperation(normalizeOperation(leading[1]));
+    if (rest) setInput(rest);
+    askForm.classList.remove("is-bad");
+    input.focus();
+  }
+
+  function updateInput(event) {
+    inputSize.textContent = input.value || input.placeholder;
+    if (event.isComposing) return;
+    askForm.classList.remove("is-bad");
+
+    // Ein führendes Zeichen gehört in die Rechenzeichenbox, weitere bleiben in der Formel.
+    const leading = LEADING_OPERATION.exec(input.value);
+    if (leading) {
+      const end = leading[0].length;
+      const rest = input.value.slice(end);
+      if (LEADING_OPERATION.test(rest)) return;
+      const caret = Math.max(0, input.selectionStart - end);
+      selectOperation(normalizeOperation(leading[1]));
+      setInput(rest);
+      input.setSelectionRange(caret, caret);
+      return;
+    }
+
+    // Das aktuelle Wort darf auch am Anfang einer vollständigen Rechnung mitgetippt werden.
+    const text = normalizeExpression(input.value);
+    const currentWord = WORDS[currentIndex];
+    if (text.slice(0, currentWord.length).toLowerCase() !== currentWord.toLowerCase()) return;
+    const rest = text.slice(currentWord.length);
+    const op = rest.trimStart()[0];
+    if (OPERATIONS.includes(op)) selectOperation(op);
+    else if (op === "-" && (rest[0] !== "-" || !isLetter(rest[1]))) selectOperation("−");
+  }
+
+  // Ein Bindestrich zwischen zwei Buchstaben bleibt Wortbestandteil (Coca-Cola).
+  function parseTerms(text, baseIndex) {
+    const terms = baseIndex === undefined ? [] : [{ op: "+", index: baseIndex }];
+    let op = "+";
+    let expectWord = terms.length === 0;
     let i = 0;
-    while (i < s.length) {
-      while (i < s.length && /\s/.test(s[i])) i++;
-      if (i >= s.length) break;
-      const c = s[i];
-      if (c === "+" || c === "-") {
+    while (i < text.length) {
+      while (i < text.length && /\s/.test(text[i])) i++;
+      if (i >= text.length) break;
+      const c = text[i];
+      if (OPERATIONS.includes(c) || c === "-") {
         if (expectWord) return null;
-        sign = c === "+" ? 1 : -1;
+        op = c === "-" ? "−" : c;
         expectWord = true;
         i++;
         continue;
       }
       if (!expectWord) return null;
       let word = "";
-      while (i < s.length) {
-        const ch = s[i];
-        if (/\s/.test(ch) || ch === "+") break;
+      while (i < text.length) {
+        const ch = text[i];
+        if (/\s/.test(ch) || OPERATIONS.includes(ch)) break;
         if (ch === "-") {
-          if (isLetter(s[i - 1]) && isLetter(s[i + 1])) { word += ch; i++; continue; }
+          if (isLetter(text[i - 1]) && isLetter(text[i + 1])) { word += ch; i++; continue; }
           break;
         }
         word += ch;
@@ -683,168 +1061,255 @@
       if (!word) return null;
       const index = indexByLower.get(word.toLowerCase());
       if (index === undefined) return { unknown: word };
-      terms.push({ sign: sign, index: index });
-      sign = 1;
+      terms.push({ op, index });
       expectWord = false;
     }
     if (expectWord || !terms.length) return null;
     return terms;
   }
 
-  // Rang des getippten Ergebnisses im Vektorraum der Gleichung. 1 = bester Treffer.
-  function algebraRank(terms, resultIndex) {
-    const q = new Float64Array(DIM);
-    terms.forEach((term) => {
-      const off = term.index * DIM;
-      for (let d = 0; d < DIM; d++) q[d] += term.sign * VECTORS[off + d];
-    });
-    const ro = resultIndex * DIM;
-    let ref = 0;
-    for (let d = 0; d < DIM; d++) ref += q[d] * VECTORS[ro + d];
-    let better = 0;
+  function contextNeighbors(index) {
+    const neighbors = [];
     for (let i = 0; i < N; i++) {
+      if (i !== index) neighbors.push({ index: i, score: dot(index, i) * INVERSE_LENGTHS[i] });
+    }
+    return neighbors.sort((a, b) => b.score - a.score)
+      .slice(0, CONFIG.CONTEXT_NEIGHBORS).map((neighbor) => neighbor.index);
+  }
+
+  function bestResult(terms) {
+    const vector = new Float64Array(DIM);
+    const operands = new Set(terms.map((term) => term.index));
+    for (let i = 0; i < terms.length; i++) {
+      const term = terms[i];
+      if (term.op === "×") {
+        const match = nearestWord(vector, operands, contextNeighbors(term.index));
+        if (match === -1 || i === terms.length - 1) return match;
+        // Weitere Rechenzeichen bauen auf dem Treffer des Kontextfilters auf.
+        const off = match * DIM;
+        vector.set(VECTORS.subarray(off, off + DIM));
+      } else {
+        const off = term.index * DIM;
+        const sign = term.op === "−" ? -1 : 1;
+        for (let d = 0; d < DIM; d++) vector[d] += sign * VECTORS[off + d];
+      }
+    }
+    return nearestWord(vector, operands);
+  }
+
+  function nearestWord(vector, operands, candidates = WORDS.keys()) {
+    if (vector.every((value) => value === 0)) return -1;
+
+    // Die Länge des Ergebnisvektors ist für alle Vergleiche gleich.
+    let bestIndex = -1;
+    let bestScore = -Infinity;
+    for (const i of candidates) {
+      if (operands.has(i)) continue;
       const off = i * DIM;
-      let s = 0;
-      for (let d = 0; d < DIM; d++) s += q[d] * VECTORS[off + d];
-      if (s > ref) better++;
+      let sum = 0;
+      for (let d = 0; d < DIM; d++) sum += vector[d] * VECTORS[off + d];
+      const score = sum * INVERSE_LENGTHS[i];
+      if (score > bestScore) {
+        bestScore = score;
+        bestIndex = i;
+      }
     }
-    return better + 1;
+    return bestIndex;
   }
 
-  function trySingleWord(typed) {
-    const index = indexByLower.get(typed.toLowerCase());
-    if (index === undefined) {
-      reject("„" + typed + "“ steht nicht im wortschatz.");
-      return;
+  // Für die Vorauswahl zählt der Kosinus zum Ziel. Die Ziellänge ist dabei konstant.
+  function hintCandidates() {
+    const additions = [];
+    const subtractions = [];
+    const pairs = [];
+    const currentLength = SQUARED_LENGTHS[currentIndex];
+    const currentToTarget = dot(currentIndex, targetIndex);
+    const byScore = (a, b) => b.score - a.score;
+
+    for (let index = 0; index < N; index++) {
+      if (index === currentIndex || index === targetIndex) continue;
+      const word = WORDS[index];
+      if (word.includes("=")) continue;
+      const terms = parseTerms(normalizeExpression(word));
+      if (terms?.length !== 1 || terms[0].index !== index) continue;
+      const toCurrent = dot(index, currentIndex);
+      const toTarget = dot(index, targetIndex);
+      const addLength = currentLength + SQUARED_LENGTHS[index] + 2 * toCurrent;
+      const subLength = currentLength + SQUARED_LENGTHS[index] - 2 * toCurrent;
+      if (addLength > 0) additions.push({
+        index, text: "+ " + word, score: (currentToTarget + toTarget) / Math.sqrt(addLength),
+      });
+      if (subLength > 0) subtractions.push({
+        index, text: "− " + word, score: (currentToTarget - toTarget) / Math.sqrt(subLength),
+      });
     }
-    if (index === currentIndex) {
-      reject("„" + WORDS[index] + "“ ist schon das aktuelle wort.");
-      return;
+
+    const bestAdds = additions.sort(byScore).slice(0, CONFIG.HINT_TRIALS);
+    const bestSubs = subtractions.sort(byScore).slice(0, CONFIG.HINT_TRIALS);
+    for (const add of bestAdds) {
+      for (const sub of bestSubs) {
+        if (add.index === sub.index) continue;
+        const length = currentLength + SQUARED_LENGTHS[add.index] + SQUARED_LENGTHS[sub.index]
+          + 2 * (dot(currentIndex, add.index) - dot(currentIndex, sub.index) - dot(add.index, sub.index));
+        if (length <= 0) continue;
+        const toTarget = currentToTarget + dot(add.index, targetIndex) - dot(sub.index, targetIndex);
+        pairs.push({ text: sub.text + " " + add.text, score: toTarget / Math.sqrt(length) });
+      }
     }
-    if (path.some((step) => step.index === index)) {
-      reject("„" + WORDS[index] + "“ liegt schon auf deinem weg.");
-      return;
-    }
-    if (!isNeighbor(currentIndex, index)) {
-      reject("„" + WORDS[index] + "“ ist kein nachbar von „" + WORDS[currentIndex] +
-        "“ (abstand " + fmt(distance(index, currentIndex)) + ", erlaubt ≤ " + fmt(MAX_DIST) +
-        ") — oder als gleichung: „" + WORDS[currentIndex] + " - … + … = " + WORDS[index] + "“.");
-      return;
-    }
-    input.value = "";
-    moveTo(index, false);
-    input.focus();
+    return [...bestAdds, ...bestSubs, ...pairs.sort(byScore).slice(0, CONFIG.HINT_TRIALS)];
   }
 
-  function tryEquation(text) {
-    const parts = text.split("=");
-    if (parts.length !== 2) {
-      reject("eine gleichung hat genau ein = : „König - Mann + Frau = Königin“.");
+  function findHint() {
+    const visited = new Set(path.map((step) => step.index));
+    let best = null;
+    for (const { text } of hintCandidates()) {
+      const result = bestResult(parseTerms(normalizeExpression(text), currentIndex));
+      if (result === -1 || visited.has(result)) continue;
+      if (result === targetIndex) return { text, detour: false };
+      const nextDistance = distance(result, targetIndex);
+      if (!best || nextDistance < best.distance) best = { text, distance: nextDistance };
+    }
+    return best && { text: best.text, detour: best.distance >= currentDist() };
+  }
+
+  function showHint() {
+    if (won || moveAnimation) return;
+    const key = path.map((step) => step.index).join(",");
+    if (!hintsByPath.has(key)) {
+      const hint = findHint();
+      hintsByPath.set(key, hint);
+      if (hint) hintCountEl.textContent = String(++hintCount);
+    }
+    const hint = hintsByPath.get(key);
+    const label = hint?.detour ? "umweg: " : "hinweis: ";
+    setMessage(hint ? label + hint.text : "kein passender zug gefunden.", "hint");
+  }
+
+  function tryExpression(raw) {
+    if (won || moveAnimation) return;
+    const text = normalizeExpression(raw);
+    if (!text) return;
+    const currentWord = WORDS[currentIndex];
+
+    if (text.includes("=")) {
+      reject("tippe nur die rechnung. das ergebnis berechnet das spiel.");
       return;
     }
-    const rhs = parts[1].trim();
-    if (!rhs || /[+\-=]/.test(rhs)) {
-      reject("rechts vom = steht genau ein wort.");
-      return;
-    }
-    const resultIndex = indexByLower.get(rhs.toLowerCase());
-    if (resultIndex === undefined) {
-      reject("„" + rhs + "“ steht nicht im wortschatz.");
-      return;
-    }
-    const terms = parseTerms(parts[0]);
+    const hasLeadingOp = /^[+−×-]/.test(text);
+    const terms = parseTerms(text, hasLeadingOp ? currentIndex : undefined);
     if (terms === null) {
-      reject("rechnung nicht lesbar — erlaubt sind + und - mit leerzeichen.");
+      reject("rechnung nicht lesbar. beispiel: „+ begriff − begriff“ oder „× begriff“.");
       return;
     }
     if (terms.unknown !== undefined) {
       reject("„" + terms.unknown + "“ steht nicht im wortschatz.");
       return;
     }
-    if (terms.length < 2) {
-      reject("eine analogie braucht mindestens zwei wörter: „" + WORDS[currentIndex] + " + … = …“.");
+    if (!hasLeadingOp && (terms[0].index !== currentIndex || terms.length === 1)) {
+      if (!selectedOperation) {
+        reject("tippe zuerst ein rechenzeichen: +, − oder *.", operationInput);
+        return;
+      }
+      terms[0].op = selectedOperation;
+      terms.unshift({ op: "+", index: currentIndex });
+    }
+    if (terms.slice(1).some((term) => term.index === currentIndex)) {
+      reject("„" + currentWord + "“ ist der ausgangspunkt der rechnung.");
       return;
     }
-    if (terms[0].sign !== 1 || terms[0].index !== currentIndex) {
-      reject("die gleichung muss beim aktuellen wort beginnen: „" + WORDS[currentIndex] + " …“.");
-      return;
-    }
-    if (resultIndex === currentIndex) {
-      reject("das ergebnis ist schon das aktuelle wort.");
+    const resultIndex = bestResult(terms);
+    if (resultIndex === -1) {
+      reject("die rechnung ergibt kein wort.");
       return;
     }
     if (path.some((step) => step.index === resultIndex)) {
       reject("„" + WORDS[resultIndex] + "“ liegt schon auf deinem weg.");
       return;
     }
-    const rank = algebraRank(terms, resultIndex);
-    if (rank > CONFIG.ANALOGY_RANK) {
-      reject("die gleichung führt nicht zu „" + WORDS[resultIndex] +
-        "“ (rang " + rank + " von " + N + ").");
-      return;
-    }
-    input.value = "";
-    moveTo(resultIndex, true);
-    input.focus();
+    revealMove(terms, resultIndex);
   }
 
-  // Der einzige Weg ins Netz: tippen. Kein Vorschlag, keine Auswahl.
-  function tryWord(raw) {
-    if (won) return;
-    const typed = normalizeExpression(raw);
-    if (!typed) return;
-    if (typed.indexOf("=") !== -1) tryEquation(typed);
-    else trySingleWord(typed);
+  function clearPreview() {
+    moveAnimation?.cancel();
+    moveAnimation = null;
+    draft.getAnimations().forEach((animation) => animation.cancel());
+    nextDraft.hidden = true;
+    operationInput.readOnly = false;
+    input.readOnly = false;
   }
 
-  function moveTo(nextIndex, viaAlgebra) {
-    if (won) return;
-    if (nextIndex === currentIndex) return;
-    if (path.some((step) => step.index === nextIndex)) {
-      setMessage("das wort liegt schon auf deinem weg.", "bad");
-      return;
+  async function revealMove(terms, resultIndex) {
+    selectOperation(terms[1].op);
+    askForm.classList.remove("is-bad");
+    if (!REDUCED_MOTION.matches) {
+      operationInput.readOnly = true;
+      input.readOnly = true;
+      setInput(terms.slice(1).map((term, i) => (i ? term.op + " " : "") + WORDS[term.index]).join(" "));
+      resultWordEl.textContent = WORDS[resultIndex];
+      nextDraft.hidden = false;
+      const next = nextDraft.getBoundingClientRect();
+      const bar = equationBar.getBoundingClientRect();
+      const offset = next.left + next.width / 2 - (bar.left + bar.width / 2);
+      const timing = { duration: CONFIG.MOVE_MS, easing: CONFIG.EASE, fill: "forwards" };
+      try {
+        draft.animate([{ opacity: 1 }, { opacity: 0 }], timing);
+        moveAnimation = equationBar.animate([
+          { transform: "none" },
+          { transform: `translateX(${-offset}px)` },
+        ], timing);
+        await moveAnimation.finished;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        throw error;
+      }
     }
+
+    clearPreview();
+    resetInput();
+    moveTo(resultIndex, terms);
+    if (!won) operationInput.focus();
+  }
+
+  function moveTo(nextIndex, terms) {
     const prevDist = currentDist();
     const nextDist = distance(nextIndex, targetIndex);
     const delta = nextDist - prevDist;
-    path.push({ index: nextIndex, distToTarget: nextDist, delta: delta, algebra: !!viaAlgebra });
+    path.push({ index: nextIndex, delta, terms });
     currentIndex = nextIndex;
-    const prefix = viaAlgebra ? "analogie. " : "";
-    if (nextDist <= CONFIG.WIN_DISTANCE) {
-      winGame(nextDist);
-    } else if (delta < -0.01) {
+    const prefix = "„" + WORDS[nextIndex] + "“ · ";
+    if (nextIndex === targetIndex) {
+      winGame();
+    } else if (delta < -CONFIG.DISTANCE_EPSILON) {
       setMessage(prefix + "näher. abstand " + fmt(prevDist) + " → " + fmt(nextDist) + ".", "good");
-    } else if (delta > 0.01) {
+    } else if (delta > CONFIG.DISTANCE_EPSILON) {
       setMessage(prefix + "weiter weg. abstand " + fmt(prevDist) + " → " + fmt(nextDist) + ".", "bad");
     } else {
       setMessage(prefix + "gleicher abstand. " + fmt(nextDist) + ".", "");
     }
+    showDistanceFeedback(delta);
     updateHud();
   }
 
-  function winGame(finalDist) {
+  function winGame() {
     won = true;
-    const bridges = path.length - 1;
-    winBridges.textContent = String(bridges);
-    const reached = currentIndex === targetIndex
-      ? "exakt am ziel"
-      : "angekommen über „" + WORDS[currentIndex] + "“ · " + fmt(finalDist);
-    const verdict = parBridges === null ? ""
-      : (bridges < parBridges ? " · kürzer als der nachbarweg"
-        : (bridges === parBridges ? " · nachbarweg erreicht" : ""));
-    winSub.textContent = (bridges === 1 ? "brücke" : "brücken") + " · " + reached + verdict;
+    const steps = path.length - 1;
+    winSteps.textContent = String(steps);
+    winSub.textContent = (steps === 1 ? "zug" : "züge") + " · " + WORDS[targetIndex];
     winBox.className = "show";
-    input.disabled = true;
-    setMessage("ziel erreicht in " + bridges + " brücken.", "good");
+    setMessage("„" + WORDS[targetIndex] + "“ · ziel erreicht.", "good");
   }
 
   function undoStep() {
-    if (path.length <= 1 || won) return;
+    if (path.length <= 1 || moveAnimation) return;
+    distanceFlash?.cancel();
     path.pop();
     currentIndex = path[path.length - 1].index;
+    won = false;
+    winBox.className = "";
     setMessage("ein schritt zurück.", "");
     updateHud();
-    input.focus();
+    const field = selectedOperation ? input : operationInput;
+    field.focus();
   }
 
   // --- Zeiger ---
@@ -854,6 +1319,8 @@
   }
 
   canvas.addEventListener("pointerdown", (event) => {
+    enableSound();
+    hoverPointer = null;
     dragging = true;
     canvas.style.cursor = "grabbing";
     dragMoved = 0;
@@ -867,47 +1334,120 @@
   });
 
   canvas.addEventListener("pointermove", (event) => {
-    if (!dragging) return;
     const point = canvasPoint(event);
+    if (!dragging) {
+      hoverPointer = event.pointerType === "touch" ? null : point;
+      return;
+    }
     const dx = point.x - lastPointer.x;
     const dy = point.y - lastPointer.y;
     dragMoved += Math.abs(dx) + Math.abs(dy);
     yaw += dx * CONFIG.DRAG_YAW;
     pitch = Math.max(-1.1, Math.min(1.1, pitch + dy * CONFIG.DRAG_PITCH));
     spinVel = Math.max(-6, Math.min(6, dx * CONFIG.SPIN_IMPULSE * 60));
+    if (dx || dy) playSound("turn");
     lastPointer = point;
   });
+  canvas.addEventListener("pointerleave", () => { hoverPointer = null; });
 
-  canvas.addEventListener("pointerup", () => {
+  function endDrag() {
     dragging = false;
     canvas.style.cursor = "grab";
+  }
+  canvas.addEventListener("pointerup", (event) => {
+    if (event.pointerType !== "mouse") {
+      enableSound();
+      if (dragging && dragMoved) playSound("turn", true);
+    }
+    endDrag();
   });
+  canvas.addEventListener("pointercancel", endDrag);
+
+  canvas.addEventListener("wheel", (event) => {
+    if (event.ctrlKey || !event.deltaY) return;
+    event.preventDefault();
+    const pixels = event.deltaY * (event.deltaMode === 1 ? 16
+      : (event.deltaMode === 2 ? canvas.clientHeight : 1));
+    const nextZoom = Math.max(CONFIG.ZOOM_MIN, Math.min(CONFIG.ZOOM_MAX,
+      targetZoom * Math.exp(-pixels * CONFIG.ZOOM_SPEED)));
+    if (nextZoom !== targetZoom && navigator.userActivation?.hasBeenActive !== false) enableSound();
+    targetZoom = nextZoom;
+  }, { passive: false });
 
   askForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    tryWord(input.value);
+    if (moveAnimation || won) return;
+    enableSound();
+    playSound("enter");
+    tryExpression(input.value);
   });
 
-  input.addEventListener("keydown", (event) => {
+  operationInput.addEventListener("focus", () => operationInput.select());
+  operationInput.addEventListener("paste", () => operationInput.select());
+  operationInput.addEventListener("input", readOperation);
+  operationInput.addEventListener("compositionend", readOperation);
+  input.addEventListener("input", updateInput);
+  input.addEventListener("compositionend", updateInput);
+  askForm.addEventListener("input", (event) => {
+    if ((event.target !== input && event.target !== operationInput) || event.isComposing || moveAnimation) return;
+    enableSound();
+    playSound("key");
+  });
+  askForm.addEventListener("keydown", (event) => {
+    const field = event.target;
+    if ((field !== input && field !== operationInput) || event.isComposing || moveAnimation) return;
+    enableSound();
+    const atWordStart = field === input && input.selectionStart === 0 && input.selectionEnd === 0;
+    if (atWordStart && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey &&
+        (event.key === "ArrowLeft" || (event.key === "Backspace" && selectedOperation))) {
+      event.preventDefault();
+      if (event.key === "Backspace") selectOperation("", false);
+      operationInput.focus();
+      return;
+    }
+
+    if (field === operationInput && /^[+−–—×*-]$/.test(event.key) && !event.ctrlKey && !event.metaKey) {
+      operationInput.select();
+    }
     if (event.key === "Escape") {
-      input.value = "";
-      input.blur();
-    } else if (event.key === "Backspace" && input.value === "") {
+      resetInput();
+      field.blur();
+    } else if (event.key === "Backspace" && field.value === "" && input.value === "") {
       event.preventDefault();
       undoStep();
     }
   });
+  askForm.addEventListener("pointerup", (event) => {
+    if (event.target === operationInput || event.target === input) enableSound();
+  });
 
-  document.getElementById("undo-btn").addEventListener("click", undoStep);
+  undoButton.addEventListener("click", undoStep);
+  document.getElementById("help-btn").addEventListener("click", () => {
+    document.getElementById("help-dialog").showModal();
+  });
+  document.getElementById("sound-test-btn").addEventListener("click", () => {
+    enableSound();
+    playSound("enter");
+  });
+  hintButton.addEventListener("click", showHint);
   document.getElementById("new-btn").addEventListener("click", resetGame);
   document.getElementById("win-new").addEventListener("click", resetGame);
-  document.getElementById("win-stay").addEventListener("click", () => { winBox.className = ""; });
+  document.getElementById("win-stay").addEventListener("click", () => {
+    winBox.className = "";
+    undoButton.focus();
+  });
 
   // --- Schleife ---
   let lastTime = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
+    zoom += (targetZoom - zoom) * (REDUCED_MOTION.matches ? 1 : 1 - Math.exp(-CONFIG.ZOOM_EASING * dt));
+    const nextDetent = Math.round(Math.log(zoom) / CONFIG.ZOOM_DETENT);
+    if (nextDetent !== zoomDetent) {
+      zoomDetent = nextDetent;
+      playSound("scroll");
+    }
     if (dragging) {
       spinVel = 0;
     } else {

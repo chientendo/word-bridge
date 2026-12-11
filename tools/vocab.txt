@@ -2898,7 +2898,7 @@ ausdiskutieren
 ausdiskutiert
 Ausdruck
 Ausdrucke
-ausdrucken
+Ausdrucken
 Ausdrucks
 Ausdrucksformen
 Ausdrucksweise
@@ -4966,6 +4966,7 @@ beruflich
 berufliche
 beruflichen
 beruflicher
+berufliches
 Berufs
 Berufsabschluss
 Berufsalltag
@@ -15460,7 +15461,7 @@ Golfstaaten
 Gondel
 Gondeln
 Gong
-Google
+google
 Gorilla
 Gorillas
 Gospel
@@ -23453,6 +23454,7 @@ monströsen
 Monsun
 Montag
 Montagabend
+Montage
 Montagmittag
 Montagmorgen
 Montagnachmittag
@@ -25757,6 +25759,7 @@ Pflanzenwelt
 pflanzliche
 pflanzlichen
 pflanzlicher
+Pflaster
 Pflastersteine
 Pflaume
 Pflege
@@ -27369,6 +27372,7 @@ Rechenschaft
 Rechenschaftsbericht
 Rechenzentren
 Rechenzentrum
+Recherche
 Recherchen
 recherchiere
 recherchieren
@@ -28621,7 +28625,7 @@ Rückzugs
 rüden
 Rüffel
 Rüge
-Rügen
+rügen
 rügt
 rügte
 rühm
@@ -29365,6 +29369,7 @@ Schmankerl
 schmecken
 schmeckt
 schmeckte
+schmeichelhaft
 schmeichelhaften
 schmeichelt
 schmeiß
@@ -31017,7 +31022,7 @@ Spannweite
 spar
 Sparbuch
 Spareinlagen
-sparen
+Sparen
 Sparer
 Sparern
 Sparkasse
@@ -31687,6 +31692,7 @@ Standbein
 Standbild
 Stande
 standen
+Standesamt
 Standfestigkeit
 standhaft
 standhalten
@@ -37510,7 +37516,7 @@ voranzutreiben
 Vorarbeiten
 Vorarbeiter
 Vorarlberg
-voraus
+Voraus
 vorausgegangen
 vorausgegangenen
 vorausgesagt
@@ -38271,6 +38277,7 @@ wartet
 warteten
 Wartezeit
 Wartezeiten
+Wartezimmer
 Wartung
 Wartungsarbeiten
 Waschanlage
@@ -40841,6 +40848,7 @@ Zürich
 öffnete
 Öffnung
 Öffnungszeit
+Öffnungszeiten
 Ökologie
 ökologisch
 ökologische
