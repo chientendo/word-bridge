@@ -34,6 +34,7 @@
     font-size:10px;letter-spacing:.06em;color:var(--dim)}
   #message.is-good{color:var(--green)}
   #message.is-bad{color:var(--red)}
+  #message.is-hint{color:var(--ink)}
   footer{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;align-items:center;
     padding:14px 22px 16px;border-top:1px solid var(--line)}
   #track{min-width:0;max-width:38ch}
@@ -43,7 +44,7 @@
   #track li+li::before{content:"/";color:var(--dim2);margin:0 8px}
   #track .is-green{color:var(--green)}
   #track .is-red{color:var(--red)}
-  #controls{display:flex;justify-content:flex-end;gap:8px}
+  #controls{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
   #ask{display:flex;align-items:center;gap:9px;justify-self:center;align-self:center;
     border-bottom:1px solid var(--dim2);padding-bottom:6px;transition:border-color .18s}
   #ask:focus-within{border-color:var(--ink)}
@@ -75,10 +76,10 @@
   @media (max-width:720px){
     #legend, #hint{display:none}
     #message{max-width:calc(100% - 44px)}
-    footer{grid-template-columns:1fr auto;grid-auto-rows:auto;gap:12px 16px}
-    #track{grid-column:1 / -1;order:2;max-width:none}
-    #ask{grid-column:1;order:1;justify-self:start}
-    #controls{grid-column:2;order:1}
+    footer{grid-template-columns:1fr;gap:12px}
+    #track{order:2;max-width:none}
+    #ask{order:1;justify-self:start}
+    #controls{order:3;justify-content:flex-start}
     #word-input{width:min(44vw,300px)}
   }
 </style>
@@ -115,7 +116,7 @@
     </div>
   </div>
   <footer>
-    <div id="track"><div class="label">weg</div><ol id="path-list"></ol></div>
+    <div id="track"><div class="label">weg · hinweise: <span id="hint-count">0</span></div><ol id="path-list"></ol></div>
     <form id="ask" autocomplete="off">
       <span class="prompt">&rsaquo;</span>
       <input id="word-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off"
@@ -123,6 +124,7 @@
     </form>
     <div id="controls">
       <button class="btn" id="undo-btn" type="button">zurück</button>
+      <button class="btn" id="hint-btn" type="button">ich stecke fest</button>
       <button class="btn primary" id="new-btn" type="button">neues paar</button>
     </div>
   </footer>
@@ -154,6 +156,7 @@
     SPIN_DAMPING: 2.6,     // wie schnell der Nachlauf ausklingt (1/s)
     CAMERA: 3.6,           // Kameraabstand in Welteinheiten
     FOV: 0.92,             // Bildweite, relativ zur kürzeren Bildkante
+    HINT_TRIALS: 8,        // geprüfte Rechnungen je Bauart: +, − oder − und +
   };
 
   const WORDS = DATA.words;
@@ -176,7 +179,8 @@
   }
 
   // Die Quantisierung verändert die Vektorlängen leicht.
-  const INVERSE_LENGTHS = Float64Array.from(WORDS, (_, index) => 1 / Math.sqrt(dot(index, index)));
+  const SQUARED_LENGTHS = Float64Array.from(WORDS, (_, index) => dot(index, index));
+  const INVERSE_LENGTHS = SQUARED_LENGTHS.map((length) => 1 / Math.sqrt(length));
 
   function distance(a, b) {
     return a === b ? 0 : 1 - dot(a, b);
@@ -187,6 +191,8 @@
   let targetIndex = 0;
   let currentIndex = 0;
   let path = [];
+  const hintsByPath = new Map();
+  let hintCount = 0;
   let refMax = 1;
   let won = false;
   let lastLevelKey = "";
@@ -204,6 +210,8 @@
   const targetEl = document.getElementById("target-word");
   const messageEl = document.getElementById("message");
   const pathList = document.getElementById("path-list");
+  const hintButton = document.getElementById("hint-btn");
+  const hintCountEl = document.getElementById("hint-count");
   const stepCount = document.getElementById("step-count");
   const distNow = document.getElementById("dist-now");
   const vocabCount = document.getElementById("vocab-count");
@@ -590,6 +598,8 @@
     [startIndex, targetIndex] = pickLevel();
     currentIndex = startIndex;
     path = [{ index: startIndex, delta: 0 }];
+    hintsByPath.clear();
+    hintCount = 0;
     won = false;
     winBox.className = "";
     refMax = 0.001;
@@ -607,6 +617,8 @@
 
   function updateHud() {
     stepCount.textContent = String(Math.max(0, path.length - 1));
+    hintCountEl.textContent = String(hintCount);
+    hintButton.hidden = won;
     distNow.textContent = fmt(currentDist());
     while (pathList.firstChild) pathList.removeChild(pathList.firstChild);
     path.forEach((step, i) => {
@@ -630,11 +642,15 @@
 
   const isLetter = (c) => !!c && /[A-Za-zÄÖÜäöüß]/.test(c);
 
+  function normalizeExpression(raw) {
+    return raw.normalize("NFC").replace(/[−–—]/g, " - ").trim();
+  }
+
   // Ein Bindestrich zwischen zwei Buchstaben bleibt Wortbestandteil (Coca-Cola).
-  function parseTerms(text) {
-    const terms = [];
+  function parseTerms(text, baseIndex) {
+    const terms = baseIndex === undefined ? [] : [{ sign: 1, index: baseIndex }];
     let sign = 1;
-    let expectWord = true;
+    let expectWord = terms.length === 0;
     let i = 0;
     while (i < text.length) {
       while (i < text.length && /\s/.test(text[i])) i++;
@@ -696,9 +712,77 @@
     return bestIndex;
   }
 
+  // Für die Vorauswahl zählt der Kosinus zum Ziel. Die Ziellänge ist dabei konstant.
+  function hintCandidates() {
+    const additions = [];
+    const subtractions = [];
+    const pairs = [];
+    const currentLength = SQUARED_LENGTHS[currentIndex];
+    const currentToTarget = dot(currentIndex, targetIndex);
+    const byScore = (a, b) => b.score - a.score;
+
+    for (let index = 0; index < N; index++) {
+      if (index === currentIndex || index === targetIndex) continue;
+      const word = WORDS[index];
+      if (word.includes("=")) continue;
+      const terms = parseTerms(normalizeExpression(word));
+      if (terms?.length !== 1 || terms[0].index !== index) continue;
+      const toCurrent = dot(index, currentIndex);
+      const toTarget = dot(index, targetIndex);
+      const addLength = currentLength + SQUARED_LENGTHS[index] + 2 * toCurrent;
+      const subLength = currentLength + SQUARED_LENGTHS[index] - 2 * toCurrent;
+      if (addLength > 0) additions.push({
+        index, text: "+ " + word, score: (currentToTarget + toTarget) / Math.sqrt(addLength),
+      });
+      if (subLength > 0) subtractions.push({
+        index, text: "− " + word, score: (currentToTarget - toTarget) / Math.sqrt(subLength),
+      });
+    }
+
+    const bestAdds = additions.sort(byScore).slice(0, CONFIG.HINT_TRIALS);
+    const bestSubs = subtractions.sort(byScore).slice(0, CONFIG.HINT_TRIALS);
+    for (const add of bestAdds) {
+      for (const sub of bestSubs) {
+        if (add.index === sub.index) continue;
+        const length = currentLength + SQUARED_LENGTHS[add.index] + SQUARED_LENGTHS[sub.index]
+          + 2 * (dot(currentIndex, add.index) - dot(currentIndex, sub.index) - dot(add.index, sub.index));
+        if (length <= 0) continue;
+        const toTarget = currentToTarget + dot(add.index, targetIndex) - dot(sub.index, targetIndex);
+        pairs.push({ text: sub.text + " " + add.text, score: toTarget / Math.sqrt(length) });
+      }
+    }
+    return [...bestAdds, ...bestSubs, ...pairs.sort(byScore).slice(0, CONFIG.HINT_TRIALS)];
+  }
+
+  function findHint() {
+    const visited = new Set(path.map((step) => step.index));
+    let best = null;
+    for (const { text } of hintCandidates()) {
+      const result = bestResult(parseTerms(normalizeExpression(text), currentIndex));
+      if (result === -1 || visited.has(result)) continue;
+      if (result === targetIndex) return { text, detour: false };
+      const nextDistance = distance(result, targetIndex);
+      if (!best || nextDistance < best.distance) best = { text, distance: nextDistance };
+    }
+    return best && { text: best.text, detour: best.distance >= currentDist() };
+  }
+
+  function showHint() {
+    if (won) return;
+    const key = path.map((step) => step.index).join(",");
+    if (!hintsByPath.has(key)) {
+      const hint = findHint();
+      hintsByPath.set(key, hint);
+      if (hint) hintCountEl.textContent = String(++hintCount);
+    }
+    const hint = hintsByPath.get(key);
+    const label = hint?.detour ? "umweg: " : "hinweis: ";
+    setMessage(hint ? label + hint.text : "kein passender zug gefunden.", "hint");
+  }
+
   function tryExpression(raw) {
     if (won) return;
-    const text = raw.normalize("NFC").replace(/[−–—]/g, " - ").trim();
+    const text = normalizeExpression(raw);
     if (!text) return;
     const currentWord = WORDS[currentIndex];
 
@@ -706,7 +790,7 @@
       reject("tippe nur die rechnung. das ergebnis berechnet das spiel.");
       return;
     }
-    const terms = parseTerms(/^[+-]/.test(text) ? currentWord + " " + text : text);
+    const terms = parseTerms(text, /^[+-]/.test(text) ? currentIndex : undefined);
     if (terms === null) {
       reject("rechnung nicht lesbar. beispiel: „+ begriff − begriff“.");
       return;
@@ -831,6 +915,7 @@
   });
 
   document.getElementById("undo-btn").addEventListener("click", undoStep);
+  hintButton.addEventListener("click", showHint);
   document.getElementById("new-btn").addEventListener("click", resetGame);
   document.getElementById("win-new").addEventListener("click", resetGame);
   document.getElementById("win-stay").addEventListener("click", () => { winBox.className = ""; });
