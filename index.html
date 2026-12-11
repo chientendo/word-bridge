@@ -30,8 +30,8 @@
   #pair{left:22px;top:16px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
   #pair b{color:var(--ink);font-weight:400;letter-spacing:.06em}
   #pair .arrow{color:var(--dim2);margin:0 10px}
-  #feedback{left:22px;bottom:20px;max-width:calc(100% - 220px)}
-  #message{font-size:10px;letter-spacing:.06em;color:var(--dim)}
+  #message{left:22px;bottom:20px;max-width:calc(100% - 220px);
+    font-size:10px;letter-spacing:.06em;color:var(--dim)}
   #message.is-good{color:var(--green)}
   #message.is-bad{color:var(--red)}
   footer{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;align-items:center;
@@ -74,7 +74,7 @@
     text-transform:uppercase;color:var(--dim2);text-align:right;line-height:1.9}
   @media (max-width:720px){
     #legend, #hint{display:none}
-    #feedback{max-width:calc(100% - 44px)}
+    #message{max-width:calc(100% - 44px)}
     footer{grid-template-columns:1fr auto;grid-auto-rows:auto;gap:12px 16px}
     #track{grid-column:1 / -1;order:2;max-width:none}
     #ask{grid-column:1;order:1;justify-self:start}
@@ -89,27 +89,26 @@
   <header>
     <div class="brand">word bridge<small>semantischer raum / vektor-algebra</small></div>
     <div class="readout">
-      <div>brücken<b id="step-count">0</b></div>
+      <div>züge<b id="step-count">0</b></div>
       <div>abstand zum ziel<b id="dist-now">–</b></div>
-      <div>nachbarweg<b id="min-bridges">–</b></div>
       <div>wörter<b id="vocab-count">–</b></div>
     </div>
   </header>
   <div id="stage">
     <canvas id="space" style="cursor:grab"></canvas>
     <div class="panel" id="pair"><b id="start-word">…</b><span class="arrow">→</span><b id="target-word">…</b></div>
-    <div class="panel" id="message"></div>
+    <div class="panel" id="message" role="status"></div>
     <div class="panel" id="legend">
       <div><s class="w"></s>dein weg</div>
       <div><s class="g"></s>näher am ziel</div>
       <div><s class="r"></s>weiter weg</div>
     </div>
-    <div class="panel" id="hint">wort = nachbar<br>gleichung:<br>König - Mann + Frau = Königin<br>ziehen = drehen</div>
+    <div class="panel" id="hint">+ begriff hinzufügen<br>− begriff abziehen<br>ziehen = drehen</div>
     <div id="win">
       <div class="box">
         <h2>ziel erreicht</h2>
-        <p class="big" id="win-bridges">0</p>
-        <p class="sub" id="win-sub">brücken</p>
+        <p class="big" id="win-steps">0</p>
+        <p class="sub" id="win-sub">züge</p>
         <button class="btn primary" id="win-new" type="button">neues paar</button>
         <button class="btn" id="win-stay" type="button">weiter schauen</button>
       </div>
@@ -120,7 +119,7 @@
     <form id="ask" autocomplete="off">
       <span class="prompt">&rsaquo;</span>
       <input id="word-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off"
-             spellcheck="false" placeholder="wort oder gleichung" aria-label="wort oder gleichung">
+             spellcheck="false" placeholder="+ begriff − begriff" aria-label="begriffe mit plus oder minus eingeben">
     </form>
     <div id="controls">
       <button class="btn" id="undo-btn" type="button">zurück</button>
@@ -147,8 +146,6 @@
 
   // --- Spielgefühl: alle Stellschrauben hier ---
   const CONFIG = {
-    WIN_DISTANCE: 0.5,     // ab hier gilt das Ziel als erreicht
-    ANALOGY_RANK: 60,      // Ergebnis einer Gleichung gilt bis zu diesem Rang (von N)
     CLOUD_POINTS: 1400,    // so viele Hintergrundpunkte, der Rest bleibt unsichtbar
     AUTO_SPIN: 0.075,      // rad/s, Grunddrehung des Raums
     DRAG_YAW: 0.008,       // rad je Pixel beim Ziehen
@@ -163,8 +160,6 @@
   const DIM = DATA.dim;
   const N = WORDS.length;
   const PCA = DATA.pca;
-  // Spielregel aus den Daten: ein Schritt ist höchstens so weit.
-  const MAX_DIST = DATA.maxDistance;
 
   const bytes = new Uint8Array(Array.from(atob(DATA.vectors), (c) => c.charCodeAt(0)));
   const VECTORS = new Int8Array(bytes.buffer);
@@ -180,6 +175,9 @@
     return sum / (127 * 127);
   }
 
+  // Die Quantisierung verändert die Vektorlängen leicht.
+  const INVERSE_LENGTHS = Float64Array.from(WORDS, (_, index) => 1 / Math.sqrt(dot(index, index)));
+
   function distance(a, b) {
     return a === b ? 0 : 1 - dot(a, b);
   }
@@ -190,7 +188,6 @@
   let currentIndex = 0;
   let path = [];
   let refMax = 1;
-  let parBridges = null;
   let won = false;
   let lastLevelKey = "";
   let yaw = -0.5;
@@ -210,16 +207,13 @@
   const stepCount = document.getElementById("step-count");
   const distNow = document.getElementById("dist-now");
   const vocabCount = document.getElementById("vocab-count");
-  const minBridgesEl = document.getElementById("min-bridges");
   const winBox = document.getElementById("win");
-  const winBridges = document.getElementById("win-bridges");
+  const winSteps = document.getElementById("win-steps");
   const winSub = document.getElementById("win-sub");
   const askForm = document.getElementById("ask");
   const input = document.getElementById("word-input");
 
   vocabCount.textContent = String(N);
-  document.getElementById("hint").innerHTML =
-    "wort = nachbar (≤ " + fmt(MAX_DIST) + ")<br>gleichung:<br>König - Mann + Frau = Königin<br>ziehen = drehen";
   document.getElementById("grain").style.backgroundImage =
     'url("data:image/svg+xml;utf8,' + encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220">' +
@@ -572,12 +566,14 @@
     if (levels.length) {
       const fresh = levels.filter((lv) => lv.start + "→" + lv.target !== lastLevelKey);
       const pool = fresh.length ? fresh : levels;
-      const pick = pool[Math.floor(Math.random() * pool.length)];
+      // Das Einstiegspaar hat einen kurzen Weg mit Addition und Subtraktion.
+      const first = !lastLevelKey && pool.find((lv) => lv.start === "Gasse" && lv.target === "Bahnhof");
+      const pick = first || pool[Math.floor(Math.random() * pool.length)];
       const s = indexByLower.get(pick.start.toLowerCase());
       const t = indexByLower.get(pick.target.toLowerCase());
       if (s !== undefined && t !== undefined && s !== t) {
         lastLevelKey = pick.start + "→" + pick.target;
-        return [s, t, pick.minBridges];
+        return [s, t];
       }
     }
     const s = Math.floor(Math.random() * N);
@@ -587,16 +583,13 @@
       const d = distance(s, t);
       if (d > 1.05 && d < 1.25) break;
     }
-    return [s, t, null];
+    return [s, t];
   }
 
   function resetGame() {
-    const pair = pickLevel();
-    startIndex = pair[0];
-    targetIndex = pair[1];
-    parBridges = pair[2];
+    [startIndex, targetIndex] = pickLevel();
     currentIndex = startIndex;
-    path = [{ index: startIndex, distToTarget: distance(startIndex, targetIndex), delta: 0 }];
+    path = [{ index: startIndex, delta: 0 }];
     won = false;
     winBox.className = "";
     refMax = 0.001;
@@ -607,15 +600,13 @@
     targetEl.textContent = WORDS[targetIndex];
     input.value = "";
     input.disabled = false;
-    setMessage("nachbarwort (abstand ≤ " + fmt(MAX_DIST) + ") oder gleichung: „" +
-      WORDS[currentIndex] + " - … + … = …“.", "");
+    setMessage("tippe + begriff oder − begriff. das ergebnis wird dein nächstes wort.", "");
     updateHud();
     input.focus();
   }
 
   function updateHud() {
     stepCount.textContent = String(Math.max(0, path.length - 1));
-    minBridgesEl.textContent = parBridges === null ? "–" : String(parBridges);
     distNow.textContent = fmt(currentDist());
     while (pathList.firstChild) pathList.removeChild(pathList.firstChild);
     path.forEach((step, i) => {
@@ -624,10 +615,6 @@
       if (i > 0) li.className = step.delta < -0.01 ? "is-green" : (step.delta > 0.01 ? "is-red" : "");
       pathList.appendChild(li);
     });
-  }
-
-  function isNeighbor(a, b) {
-    return a !== b && distance(a, b) <= MAX_DIST + 1e-9;
   }
 
   function reject(text) {
@@ -639,28 +626,20 @@
     input.select();
   }
 
-  // --- Eingabe: ein Nachbarwort oder eine semantische Gleichung ---
-  // Beides wird getippt, nie vorgeschlagen.
+  // --- Eingabe: Begriffe zum aktuellen Wort addieren oder davon abziehen ---
 
   const isLetter = (c) => !!c && /[A-Za-zÄÖÜäöüß]/.test(c);
 
-  function normalizeExpression(raw) {
-    return raw.replace(/[\u2212\u2013\u2014]/g, "-").trim();
-  }
-
-  // Liest „König - Mann + Frau“ als Folge von {sign, index}.
-  // Ein Bindestrich zwischen zwei Buchstaben bleibt Wortbestandteil (E-Mail).
+  // Ein Bindestrich zwischen zwei Buchstaben bleibt Wortbestandteil (Coca-Cola).
   function parseTerms(text) {
-    const s = normalizeExpression(text);
-    if (!s) return null;
     const terms = [];
     let sign = 1;
     let expectWord = true;
     let i = 0;
-    while (i < s.length) {
-      while (i < s.length && /\s/.test(s[i])) i++;
-      if (i >= s.length) break;
-      const c = s[i];
+    while (i < text.length) {
+      while (i < text.length && /\s/.test(text[i])) i++;
+      if (i >= text.length) break;
+      const c = text[i];
       if (c === "+" || c === "-") {
         if (expectWord) return null;
         sign = c === "+" ? 1 : -1;
@@ -670,11 +649,11 @@
       }
       if (!expectWord) return null;
       let word = "";
-      while (i < s.length) {
-        const ch = s[i];
+      while (i < text.length) {
+        const ch = text[i];
         if (/\s/.test(ch) || ch === "+") break;
         if (ch === "-") {
-          if (isLetter(s[i - 1]) && isLetter(s[i + 1])) { word += ch; i++; continue; }
+          if (isLetter(text[i - 1]) && isLetter(text[i + 1])) { word += ch; i++; continue; }
           break;
         }
         word += ch;
@@ -691,70 +670,45 @@
     return terms;
   }
 
-  // Rang des getippten Ergebnisses im Vektorraum der Gleichung. 1 = bester Treffer.
-  function algebraRank(terms, resultIndex) {
-    const q = new Float64Array(DIM);
+  function bestResult(terms) {
+    const vector = new Float64Array(DIM);
+    const operands = new Set(terms.map((term) => term.index));
     terms.forEach((term) => {
       const off = term.index * DIM;
-      for (let d = 0; d < DIM; d++) q[d] += term.sign * VECTORS[off + d];
+      for (let d = 0; d < DIM; d++) vector[d] += term.sign * VECTORS[off + d];
     });
-    const ro = resultIndex * DIM;
-    let ref = 0;
-    for (let d = 0; d < DIM; d++) ref += q[d] * VECTORS[ro + d];
-    let better = 0;
+    if (vector.every((value) => value === 0)) return -1;
+
+    // Die Länge des Ergebnisvektors ist für alle Vergleiche gleich.
+    let bestIndex = -1;
+    let bestScore = -Infinity;
     for (let i = 0; i < N; i++) {
+      if (operands.has(i)) continue;
       const off = i * DIM;
-      let s = 0;
-      for (let d = 0; d < DIM; d++) s += q[d] * VECTORS[off + d];
-      if (s > ref) better++;
+      let sum = 0;
+      for (let d = 0; d < DIM; d++) sum += vector[d] * VECTORS[off + d];
+      const score = sum * INVERSE_LENGTHS[i];
+      if (score > bestScore) {
+        bestScore = score;
+        bestIndex = i;
+      }
     }
-    return better + 1;
+    return bestIndex;
   }
 
-  function trySingleWord(typed) {
-    const index = indexByLower.get(typed.toLowerCase());
-    if (index === undefined) {
-      reject("„" + typed + "“ steht nicht im wortschatz.");
-      return;
-    }
-    if (index === currentIndex) {
-      reject("„" + WORDS[index] + "“ ist schon das aktuelle wort.");
-      return;
-    }
-    if (path.some((step) => step.index === index)) {
-      reject("„" + WORDS[index] + "“ liegt schon auf deinem weg.");
-      return;
-    }
-    if (!isNeighbor(currentIndex, index)) {
-      reject("„" + WORDS[index] + "“ ist kein nachbar von „" + WORDS[currentIndex] +
-        "“ (abstand " + fmt(distance(index, currentIndex)) + ", erlaubt ≤ " + fmt(MAX_DIST) +
-        ") — oder als gleichung: „" + WORDS[currentIndex] + " - … + … = " + WORDS[index] + "“.");
-      return;
-    }
-    input.value = "";
-    moveTo(index, false);
-    input.focus();
-  }
+  function tryExpression(raw) {
+    if (won) return;
+    const text = raw.normalize("NFC").replace(/[−–—]/g, " - ").trim();
+    if (!text) return;
+    const currentWord = WORDS[currentIndex];
 
-  function tryEquation(text) {
-    const parts = text.split("=");
-    if (parts.length !== 2) {
-      reject("eine gleichung hat genau ein = : „König - Mann + Frau = Königin“.");
+    if (text.includes("=")) {
+      reject("tippe nur die rechnung. das ergebnis berechnet das spiel.");
       return;
     }
-    const rhs = parts[1].trim();
-    if (!rhs || /[+\-=]/.test(rhs)) {
-      reject("rechts vom = steht genau ein wort.");
-      return;
-    }
-    const resultIndex = indexByLower.get(rhs.toLowerCase());
-    if (resultIndex === undefined) {
-      reject("„" + rhs + "“ steht nicht im wortschatz.");
-      return;
-    }
-    const terms = parseTerms(parts[0]);
+    const terms = parseTerms(/^[+-]/.test(text) ? currentWord + " " + text : text);
     if (terms === null) {
-      reject("rechnung nicht lesbar — erlaubt sind + und - mit leerzeichen.");
+      reject("rechnung nicht lesbar. beispiel: „+ begriff − begriff“.");
       return;
     }
     if (terms.unknown !== undefined) {
@@ -762,56 +716,40 @@
       return;
     }
     if (terms.length < 2) {
-      reject("eine analogie braucht mindestens zwei wörter: „" + WORDS[currentIndex] + " + … = …“.");
+      reject("füge einen begriff hinzu oder ziehe einen ab: „+ begriff“ oder „− begriff“.");
       return;
     }
-    if (terms[0].sign !== 1 || terms[0].index !== currentIndex) {
-      reject("die gleichung muss beim aktuellen wort beginnen: „" + WORDS[currentIndex] + " …“.");
+    if (terms[0].index !== currentIndex) {
+      reject("die rechnung muss bei „" + currentWord + "“ beginnen.");
       return;
     }
-    if (resultIndex === currentIndex) {
-      reject("das ergebnis ist schon das aktuelle wort.");
+    if (terms.slice(1).some((term) => term.index === currentIndex)) {
+      reject("„" + currentWord + "“ ist der ausgangspunkt der rechnung.");
+      return;
+    }
+    const resultIndex = bestResult(terms);
+    if (resultIndex === -1) {
+      reject("die rechnung ergibt kein wort.");
       return;
     }
     if (path.some((step) => step.index === resultIndex)) {
       reject("„" + WORDS[resultIndex] + "“ liegt schon auf deinem weg.");
       return;
     }
-    const rank = algebraRank(terms, resultIndex);
-    if (rank > CONFIG.ANALOGY_RANK) {
-      reject("die gleichung führt nicht zu „" + WORDS[resultIndex] +
-        "“ (rang " + rank + " von " + N + ").");
-      return;
-    }
     input.value = "";
-    moveTo(resultIndex, true);
+    moveTo(resultIndex);
     input.focus();
   }
 
-  // Der einzige Weg ins Netz: tippen. Kein Vorschlag, keine Auswahl.
-  function tryWord(raw) {
-    if (won) return;
-    const typed = normalizeExpression(raw);
-    if (!typed) return;
-    if (typed.indexOf("=") !== -1) tryEquation(typed);
-    else trySingleWord(typed);
-  }
-
-  function moveTo(nextIndex, viaAlgebra) {
-    if (won) return;
-    if (nextIndex === currentIndex) return;
-    if (path.some((step) => step.index === nextIndex)) {
-      setMessage("das wort liegt schon auf deinem weg.", "bad");
-      return;
-    }
+  function moveTo(nextIndex) {
     const prevDist = currentDist();
     const nextDist = distance(nextIndex, targetIndex);
     const delta = nextDist - prevDist;
-    path.push({ index: nextIndex, distToTarget: nextDist, delta: delta, algebra: !!viaAlgebra });
+    path.push({ index: nextIndex, delta: delta });
     currentIndex = nextIndex;
-    const prefix = viaAlgebra ? "analogie. " : "";
-    if (nextDist <= CONFIG.WIN_DISTANCE) {
-      winGame(nextDist);
+    const prefix = "„" + WORDS[nextIndex] + "“ · ";
+    if (nextIndex === targetIndex) {
+      winGame();
     } else if (delta < -0.01) {
       setMessage(prefix + "näher. abstand " + fmt(prevDist) + " → " + fmt(nextDist) + ".", "good");
     } else if (delta > 0.01) {
@@ -822,20 +760,14 @@
     updateHud();
   }
 
-  function winGame(finalDist) {
+  function winGame() {
     won = true;
-    const bridges = path.length - 1;
-    winBridges.textContent = String(bridges);
-    const reached = currentIndex === targetIndex
-      ? "exakt am ziel"
-      : "angekommen über „" + WORDS[currentIndex] + "“ · " + fmt(finalDist);
-    const verdict = parBridges === null ? ""
-      : (bridges < parBridges ? " · kürzer als der nachbarweg"
-        : (bridges === parBridges ? " · nachbarweg erreicht" : ""));
-    winSub.textContent = (bridges === 1 ? "brücke" : "brücken") + " · " + reached + verdict;
+    const steps = path.length - 1;
+    winSteps.textContent = String(steps);
+    winSub.textContent = (steps === 1 ? "zug" : "züge") + " · " + WORDS[targetIndex];
     winBox.className = "show";
     input.disabled = true;
-    setMessage("ziel erreicht in " + bridges + " brücken.", "good");
+    setMessage("„" + WORDS[targetIndex] + "“ · ziel erreicht.", "good");
   }
 
   function undoStep() {
@@ -885,7 +817,7 @@
 
   askForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    tryWord(input.value);
+    tryExpression(input.value);
   });
 
   input.addEventListener("keydown", (event) => {

@@ -1,27 +1,25 @@
 # AGENTS.md — word-bridge
 
-Prototyp: Du tippst dich mit möglichst wenigen Brückenwörtern von einem Startwort
-zu einem Zielwort. Jedes Wort ist ein Knoten im Netz um das Ziel, grün wenn es
-näher kommt, rot wenn es sich entfernt.
+Prototyp: Du rechnest dich mit möglichst wenigen Zügen von einem Startwort
+zum exakten Zielwort. Jedes Wort ist ein Knoten im Netz um das Ziel, grün wenn
+es näher kommt, rot wenn es sich entfernt.
 
-Zwei Züge sind erlaubt, beide werden getippt:
+Pro Zug addierst oder subtrahierst du Begriffe vom aktuellen Wort:
+`+ Zug` ergibt aus `Gasse` die `Haltestelle`; `- Bus + Zug` führt von dort
+zum `Bahnhof`. Das aktuelle Wort kann am Anfang der Rechnung mitgetippt werden.
 
-- **Nachbarwort** — gehört zu den nächsten Nachbarn des aktuellen Worts.
-- **Gleichung** — semantische Algebra im Vektorraum, immer ausgehend vom
-  aktuellen Wort: `König - Mann + Frau = Königin`. Das Ergebnis muss unter den
-  nächsten `ANALOGY_RANK` Wörtern des berechneten Vektors liegen.
+Das aktuelle Wort dient nur als Ausgangspunkt. Das Spiel übernimmt das Wort
+mit der größten Kosinusähnlichkeit zum berechneten Vektor. Die Begriffe aus
+der Rechnung kommen als Ergebnis nicht infrage. Ein Ergebnis, das bereits
+auf dem Weg liegt, zählt nicht als Zug.
 
-Die Algebra ist der eigentliche Trick: sie springt über den Nachbargraphen
-hinweg, kostet aber nur eine Brücke. Wer nur Nachbarn tippt, läuft weiter.
+Der Spieler tippt die Begriffe. Das berechnete Wort erscheint erst nach
+dem Zug. Es gibt keine Kandidatenlisten, Geisterwörter, Chips oder
+Autovervollständigung. Der Rest des Vektorraums bleibt eine unbeschriftete
+Punktwolke.
 
-**Getippt wird vom Spieler, nie vorgeschlagen.** Das Spiel zeigt keinen einzigen
-Kandidaten: keine Geisterwörter, keine Chips, keine Autovervollständigung. Sichtbar
-sind nur das Ziel und die Wörter, die schon auf dem Weg liegen. Der Rest des
-Vektorraums ist eine Punktwolke ohne Beschriftung.
-
-Die Nachbarschaft ist **kein** kuratiertes Rezeptbuch (Little Alchemy), sondern
-ein echter Wort-Vektorraum: Apple `NLEmbedding` deutsch, 300 Dimensionen,
-on-device. Nähe = Kosinusabstand. Kein Netz, kein Modell-Download, kein Ollama
+Die Rechnungen nutzen den deutschen Wort-Vektorraum von Apple `NLEmbedding`
+mit 300 Dimensionen. Nähe = Kosinusabstand. Kein Netz, kein Modell-Download, kein Ollama
 zur Laufzeit. Das Vokabular ist der per Graph-Crawl geerntete Wortschatz des
 Embeddings (~41k Wörter), nicht eine handverlesene Liste.
 
@@ -49,8 +47,8 @@ Der Crawl braucht ~25 s, der Rest ~20 s. `data/vocab.js` ist danach ~25 MB.
 | `tools/crawl.swift` | Erntet den Wortschatz: BFS durch die Embedding-Nachbarn, schreibt `wort<TAB>gewicht<TAB>tiefe`. |
 | `tools/vocab.txt` | **Generiert.** Das volle gecrawlte Vokabular (~41k), alphabetisch. Eingabe für `embed.swift`. |
 | `tools/embed.swift` | Liest Wörter, gibt Vektoren (int8, base64) oder Nachbarn aus. |
-| `tools/build.py` | Crawl, Vektoren, zentrieren/normalisieren, Nachbarschaft, PCA-Layout und Level. |
-| `data/vocab.js` | **Generiert.** Wörter, Vektoren, Nachbarschaft, 3D-Lage, Level. Nie von Hand ändern. |
+| `tools/build.py` | Crawl, Vektoren normalisieren, PCA-Layout und Start-Ziel-Paare. |
+| `data/vocab.js` | **Generiert.** Wörter, Vektoren, 3D-Lage, Start-Ziel-Paare. Nie von Hand ändern. |
 
 ## Code-Regeln
 
@@ -63,7 +61,7 @@ Der Crawl braucht ~25 s, der Rest ~20 s. `data/vocab.js` ist danach ~25 MB.
 4. **Generierte Dateien nie editieren.** Änderungen am Wortschatz gehen über
    `tools/words.txt` und dann `build.py`; `tools/vocab.txt` schreibt der Crawl.
 5. **Spielgefühl lebt in Zahlen.** Jede Zahl, die Tempo, Härte oder Optik
-   bestimmt (Nachbar-Schwelle, Sieg-Distanz, Animation), steht oben in
+   bestimmt (z. B. Animation), steht oben in
    `index.html` in einem `CONFIG`-Objekt mit Kommentar, nicht verstreut im Code.
 6. Kommentare und UI-Text auf Deutsch. Bezeichner im Code englisch.
 7. Keine toten Reste: keine auskommentierten Blöcke, keine Debug-Ausgaben im
@@ -75,7 +73,7 @@ Der Crawl braucht ~25 s, der Rest ~20 s. `data/vocab.js` ist danach ~25 MB.
 | --- | --- | --- |
 | Dateien & Ordner | kebab-case | `vocab.js`, `build.py` |
 | JS-Variablen, -Funktionen | camelCase, englisch | `currentWord`, `distanceToTarget()` |
-| JS-Konstanten | UPPER_SNAKE | `CONFIG`, `ANALOGY_RANK` |
+| JS-Konstanten | UPPER_SNAKE | `CONFIG`, `INVERSE_LENGTHS` |
 | Klassen (falls je nötig) | PascalCase | `WordNode` |
 | CSS-Klassen | kebab-case, ein Name pro Komponente | `.node`, `.node.is-green`, `.edge.is-far` |
 | CSS-Variablen | `--kebab-case` | `--ink`, `--green`, `--line` |
@@ -94,29 +92,21 @@ Rechnen, keine Gestaltung).
 `data/vocab.js` setzt `window.WB_DATA`:
 
 ```js
-{ dim: 300, k: 25, maxDistance: 0.70,
+{ dim: 300, maxDistance: 0.65,
   words: ["Hund", …],        // Anzeigeform, so wie getippt wird
   pca:   [[0.42, 0.11, -0.3], …], // 3D-Lage je Wort (drei Hauptachsen)
-  vectors: "<base64>",       // dim × n int8, mittelwertzentriert, normiert
-  neighbors: [[12, 4, …], …],// symmetrische Nachbarschaft, nach Abstand sortiert
+  vectors: "<base64>",       // dim × n int8, normiert und quantisiert
   levels: [{ start, target, minBridges, distance }] }
 ```
 
-Ein Vektor ist `dim` Bytes; Wort *i* beginnt bei `i * dim`. Skalarprodukt zweier
-Wörter = Kosinusähnlichkeit (die Vektoren sind schon Einheitslänge).
-Abstand = `1 - ähnlichkeit`, also 0 = gleich, ~1 = unverbunden.
+Ein Vektor ist `dim` Bytes; Wort *i* beginnt bei `i * dim`. Für die Anzeige
+gilt näherungsweise `Abstand = 1 - Kosinusähnlichkeit`, also 0 = gleich,
+~1 = unverbunden. Für die Ergebniswahl berücksichtigt `index.html` die
+Vektorlängen nach der Quantisierung.
 
-Die Regel „nur Nachbarn“ steht **einmal** in `tools/build.py` (`K_NEIGHBORS`,
-`MAX_DIST`) und wird als `neighbors` eingefroren. Der Browser sortiert nichts nach
-und entscheidet nichts nach — er schlägt nach, ob ein getipptes Wort Nachbar des
-letzten ist. Wer die Regel ändert, baut neu, sonst passen Level und Spiel nicht
-mehr zusammen.
-
-Die Algebra-Regel steht **einmal** in `index.html`: `CONFIG.ANALOGY_RANK` (60)
-sagt, bis zu welchem Rang das getippte Ergebnis als Lösung der Gleichung gilt.
-Der Rang ist die Zahl der Wörter, die dem berechneten Vektor näher liegen als das
-getippte. Kein Kandidat wird angezeigt, auch nicht das naheliegendste Wort — der
-Spieler muss das Ergebnis selbst tippen.
+`tools/build.py` wählt Start-Ziel-Paare anhand kurzer Nachbarwege.
+`maxDistance` und `minBridges` stammen aus dieser Auswahl und sind keine
+Spielregeln für die Vektorrechnung.
 
 ## Was der Prototyp nicht ist
 
